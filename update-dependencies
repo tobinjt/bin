@@ -95,7 +95,7 @@ END_OF_MESSAGE
 main() {
   if [[ "$#" -ne 0 ]]; then
     echo "Usage: $0" >&2
-    echo "Updates dependencies for Composer, Golang, NPM, Rust." >&2
+    echo "Updates dependencies for languages in use in this repository" >&2
     return 1
   fi
 
@@ -108,10 +108,13 @@ main() {
   fi
   check-git-repos "$(pwd)"
 
-  update_go
-  update_rust
+  # keep-sorted start
   update_composer
+  update_go
   update_npm
+  update_python
+  update_rust
+  # keep-sorted end
 }
 
 main "$@"
