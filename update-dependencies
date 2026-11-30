@@ -29,12 +29,11 @@ update_go() {
 }
 
 update_python() {
-  if should_try_updating "python" "requirements.in"; then
-    pip-compile-wrapper --upgrade requirements.in
+  if [[ ! -x "./.venv/bin/pip-compile" ]]; then
+    return
   fi
-  if should_try_updating "python" "requirements-dev.in"; then
-    pip-compile-wrapper --upgrade requirements-dev.in
-  fi
+  pip-compile-wrapper --upgrade requirements.in
+  pip-compile-wrapper --upgrade requirements-dev.in
   commit_if_necessary "updating Python dependencies"
 }
 
