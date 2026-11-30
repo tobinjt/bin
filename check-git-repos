@@ -34,7 +34,7 @@ check_single_repo() {
   fi
   # Pull to start with so that unpulled changes don't cause failures.
   git_pull_and_push_if_possible
-  git check-local-copy-is-clean --ignore-unpushed-commits
+  git check-local-copy-is-clean
 }
 
 main() {

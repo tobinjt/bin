@@ -3,7 +3,7 @@
 set -e -f -u -o pipefail
 
 cd /etc
-git check-local-copy-is-clean --ignore-unpushed-commits
+git check-local-copy-is-clean
 
 # These arguments are necessary when a cert needs to be renewed.
 (certbot renew \
@@ -16,7 +16,7 @@ git check-local-copy-is-clean --ignore-unpushed-commits
       -e response_ocsp.next_update \
       || true)
 
-if ! git check-local-copy-is-clean --ignore-unpushed-commits 2>/dev/null; then
+if ! git check-local-copy-is-clean 2>/dev/null; then
   etckeeper commit 'Renew some certs.'
 fi
 

@@ -13,7 +13,7 @@ main() {
 
   # Update the checkout I use for development.
   cd "${STANDALONE_THEME_DIR}"
-  git check-local-copy-is-clean --ignore-unpushed-commits
+  git check-local-copy-is-clean
   if ! git remote show | grep -q upstream; then
     git remote add upstream https://github.com/luizdepra/hugo-coder
   fi
@@ -68,7 +68,7 @@ main() {
   #   - git commit # Commits both themes/hugo-coder and foo.
   cd "${WEBSITE_DIR}"
   printf "*** Checking %s is clean\\n" "${WEBSITE_DIR}"
-  git check-local-copy-is-clean --ignore-unpushed-commits
+  git check-local-copy-is-clean
   printf "*** Updating submodules in %s\\n" "${WEBSITE_DIR}"
   git submodule init
   git submodule update
@@ -76,15 +76,15 @@ main() {
   # Update the copy of hugo-coder that Hugo uses.
   cd "${WEBSITE_DIR}/${THEME_SUBDIR}"
   printf "*** Updating in %s\\n" "${WEBSITE_DIR}/${THEME_SUBDIR}"
-  git check-local-copy-is-clean --ignore-unpushed-commits
+  git check-local-copy-is-clean
   git checkout my-changes
-  git check-local-copy-is-clean --ignore-unpushed-commits
+  git check-local-copy-is-clean
   git pull
   git push
 
   # Commit the theme changes in the website repo if there were any.
   cd "${WEBSITE_DIR}"
-  if ! git check-local-copy-is-clean --ignore-unpushed-commits 2>/dev/null; then
+  if ! git check-local-copy-is-clean 2>/dev/null; then
     printf "*** Commiting changes in %s\\n" "${WEBSITE_DIR}"
     git add "${THEME_SUBDIR}"
     git commit -m "chore: Updated ${THEME_SUBDIR}."
@@ -92,7 +92,7 @@ main() {
   printf "*** Updating in %s\\n" "${WEBSITE_DIR}"
   git pull
   git push
-  git check-local-copy-is-clean --ignore-unpushed-commits
+  git check-local-copy-is-clean
 }
 
 # Stop git looking for a commit message when 'git pull' is run.

@@ -17,7 +17,7 @@ main() {
     esac
   done
 
-  git check-local-copy-is-clean --ignore-unpushed-commits
+  git check-local-copy-is-clean
 
   # 1. Check if 'origin' exists
   if ! git remote | grep -q "origin"; then

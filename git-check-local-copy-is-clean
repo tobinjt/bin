@@ -3,13 +3,13 @@
 set -e -f -u -o pipefail
 
 main() {
-  local ignore_unpushed_commits=0
-  if [[ "$#" -eq 1 && "$1" == "--ignore-unpushed-commits" ]]; then
-    ignore_unpushed_commits=1
+  local check_unpushed_commits=0
+  if [[ "$#" -eq 1 && "$1" == "--check-unpushed-commits" ]]; then
+    check_unpushed_commits=1
     shift
   fi
   if [[ "$#" -ne 0 ]]; then
-    printf "Usage: %s [--ignore-unpushed-commits]\\n" "$0" >&2
+    printf "Usage: %s [--check-unpushed-commits]\\n" "$0" >&2
     return 1
   fi
 
@@ -32,7 +32,7 @@ main() {
     status_was_shown=1
   fi
 
-  if [[ "${ignore_unpushed_commits}" -eq 1 ]]; then
+  if [[ "${check_unpushed_commits}" -eq 0 ]]; then
     return "${result}"
   fi
 

@@ -5,7 +5,7 @@ set -e -f -u -o pipefail
 update_pre-commit_and_github_workflows() {
   if [[ -x ".pre-commit-config.yaml" ]]; then
     retry ./.pre-commit-config.yaml
-    if ! git check-local-copy-is-clean --ignore-unpushed-commits; then
+    if ! git check-local-copy-is-clean; then
       git add --all ./.pre-commit-config.yaml
       prek run --all-files
       install-pre-commit-hooks
@@ -15,7 +15,7 @@ update_pre-commit_and_github_workflows() {
     retry ./.github/dependabot.yml
     git add --all .github
   fi
-  if ! git check-local-copy-is-clean --ignore-unpushed-commits; then
+  if ! git check-local-copy-is-clean; then
     git commit --quiet --message \
       "chore: update Github workflows and/or pre-commit configuration"
   fi
@@ -35,7 +35,7 @@ main() {
   fi
 
   # Don't accidentally commit other changes.
-  git check-local-copy-is-clean --ignore-unpushed-commits
+  git check-local-copy-is-clean
 
   if [[ -f requirements.txt ]]; then
     setup-venv
