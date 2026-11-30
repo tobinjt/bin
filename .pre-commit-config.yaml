@@ -267,6 +267,12 @@ repos:
   - repo: local
     hooks:
       # keep-sorted start
+      - id: autossh-test
+        name: Run `pytest python/autossh_test.py` when `assh` or `autossh` changes
+        language: system
+        pass_filenames: false
+        files: ^(assh|autossh)$
+        entry: pytest python/autossh_test.py
       - id: linkdirs-system-python-test
         name: Run `linkdirs_test_with_system_python.sh`
         language: system

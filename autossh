@@ -1,0 +1,178 @@
+#!/bin/bash
+
+# Minimal shell reimplementation of autossh(1) supporting only the flags used
+# by assh (-M 0), with bounded exponential backoff on reconnection failures.
+
+set -e -f -u -o pipefail
+
+# Global so signal traps can terminate an in-progress backoff sleep.
+sleep_pid=""
+
+usage() {
+  cat <<END_OF_USAGE
+Usage: $0 -M 0 [SSH_OPTIONS...]
+
+Minimal shell reimplementation of autossh supporting only -M 0 (no monitoring
+ports; rely on SSH's ServerAliveInterval / ServerAliveCountMax instead).
+
+Options:
+  -M 0          Disable monitoring port (the only supported value; may also be
+                set via AUTOSSH_PORT=0).
+  -h, --help    Show this help message and exit.
+
+Environment variables:
+  AUTOSSH_GATETIME  Seconds ssh must stay up on the first attempt before it is
+                    considered established (default: 30; 0 disables the
+                    starting gate and first-attempt exit-1 check).
+  AUTOSSH_PATH      Path to the ssh executable (default: ssh).
+  AUTOSSH_PORT      Monitor port override (only 0 is supported).
+END_OF_USAGE
+}
+
+handle_signal() {
+  local exit_code="$1"
+  if [[ -n "${sleep_pid}" ]]; then
+    kill "${sleep_pid}" 2>/dev/null || true
+    wait "${sleep_pid}" 2>/dev/null || true
+  fi
+  exit "${exit_code}"
+}
+
+interruptible_sleep() {
+  local seconds="$1"
+  sleep "${seconds}" &
+  sleep_pid="$!"
+  wait "${sleep_pid}" || true
+  sleep_pid=""
+}
+
+main() {
+  local initial_backoff=1
+  local max_backoff=60
+  local backoff_reset_seconds=30
+  readonly initial_backoff max_backoff backoff_reset_seconds
+
+  local monitor_port=""
+  while [[ "$#" -gt 0 ]]; do
+    case "$1" in
+      -h|--help)
+        usage
+        return 0
+        ;;
+      -M)
+        if [[ "$#" -lt 2 ]]; then
+          printf "%s: -M requires an argument\n" "$0" >&2
+          usage >&2
+          return 1
+        fi
+        monitor_port="$2"
+        shift 2
+        ;;
+      -M*)
+        monitor_port="${1#-M}"
+        shift
+        ;;
+      -f|-V)
+        printf "%s: %s is not supported by this reimplementation\n" "$0" "$1" >&2
+        return 1
+        ;;
+      *)
+        # Stop at the first non-autossh argument so all SSH flags and remote
+        # command arguments are forwarded untouched.
+        break
+        ;;
+    esac
+  done
+
+  if [[ -n "${AUTOSSH_PORT:-}" ]]; then
+    monitor_port="${AUTOSSH_PORT}"
+  fi
+
+  if [[ -z "${monitor_port}" ]]; then
+    printf "%s: -M 0 (or AUTOSSH_PORT=0) is required\n" "$0" >&2
+    usage >&2
+    return 1
+  fi
+  if [[ "${monitor_port}" != "0" ]]; then
+    printf "%s: only monitor port 0 is supported (got %s)\n" \
+      "$0" "${monitor_port}" >&2
+    return 1
+  fi
+
+  if [[ "$#" -eq 0 ]]; then
+    printf "%s: missing ssh arguments\n" "$0" >&2
+    usage >&2
+    return 1
+  fi
+
+  local gatetime="${AUTOSSH_GATETIME:-30}"
+  if [[ ! "${gatetime}" =~ ^[0-9]+$ ]]; then
+    printf "%s: AUTOSSH_GATETIME must be a non-negative integer (got %s)\n" \
+      "$0" "${gatetime}" >&2
+    return 1
+  fi
+  # Normalize to base 10 to avoid bash treating leading zeros as octal.
+  gatetime=$((10#${gatetime}))
+  readonly gatetime
+
+  local ssh_cmd="${AUTOSSH_PATH:-ssh}"
+  readonly ssh_cmd
+  if ! command -v "${ssh_cmd}" > /dev/null 2>&1; then
+    printf "%s: ssh executable not found: %s\n" "$0" "${ssh_cmd}" >&2
+    return 127
+  fi
+
+  trap 'handle_signal 129' HUP
+  trap 'handle_signal 130' INT
+  trap 'handle_signal 143' TERM
+
+  local first_attempt=1
+  local backoff="${initial_backoff}"
+  local start_time end_time elapsed rc now
+
+  while true; do
+    start_time="$(date +%s)"
+    rc=0
+    "${ssh_cmd}" "$@" || rc="$?"
+    end_time="$(date +%s)"
+    elapsed=$((end_time - start_time))
+    if [[ "${elapsed}" -lt 0 ]]; then
+      elapsed=0
+    fi
+
+    # Normal exit: do not reconnect.
+    if [[ "${rc}" -eq 0 ]]; then
+      return 0
+    fi
+
+    # Mirror autossh's starting gate on the first attempt unless disabled.
+    if [[ "${first_attempt}" -eq 1 && "${gatetime}" -gt 0 ]]; then
+      if [[ "${rc}" -eq 1 ]]; then
+        printf "autossh: ssh exited with status 1 on first attempt; exiting\n" >&2
+        return "${rc}"
+      fi
+      if [[ "${elapsed}" -lt "${gatetime}" ]]; then
+        printf "autossh: ssh exited with status %d after %ds (before gatetime of %ds); exiting\n" \
+          "${rc}" "${elapsed}" "${gatetime}" >&2
+        return "${rc}"
+      fi
+    fi
+    first_attempt=0
+
+    if [[ "${elapsed}" -ge "${backoff_reset_seconds}" ]]; then
+      backoff="${initial_backoff}"
+    fi
+
+    now="$(date +"%Y-%m-%d %H:%M:%S")"
+    printf "%s autossh: ssh exited with status %d after %ds; reconnecting in %ds...\n" \
+      "${now}" "${rc}" "${elapsed}" "${backoff}" >&2
+    interruptible_sleep "${backoff}"
+
+    backoff=$((backoff * 2))
+    if [[ "${backoff}" -gt "${max_backoff}" ]]; then
+      backoff="${max_backoff}"
+    fi
+  done
+}
+
+main "$@"
