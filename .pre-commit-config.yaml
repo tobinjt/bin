@@ -171,7 +171,7 @@ repos:
   - repo: local
     hooks:
     - id: python-requirements
-      name: Run `pip-compile` to regenerate requirements.txt if necessary.
+      name: Run `uv pip compile` to regenerate requirements.txt if necessary.
       priority: generator
       language: system
       pass_filenames: false

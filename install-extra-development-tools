@@ -10,7 +10,7 @@ fi
 
 if is_mac_os && type brew >& /dev/null; then
   brew-update-brew-cleanup
-  brew install python
+  brew install python uv
 fi
 if is_linux && type apt >&/dev/null; then
   sudo apt install python3 python3-pip

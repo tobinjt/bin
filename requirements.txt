@@ -1,4 +1,6 @@
 pathspec==1.1.1
     # via -r requirements.in
-pyyaml==6.0.4
+pyyaml==6.0.3 ; python_full_version < '3.10'
+    # via -r requirements.in
+pyyaml==6.0.4 ; python_full_version >= '3.10'
     # via -r requirements.in

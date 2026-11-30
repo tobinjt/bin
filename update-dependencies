@@ -29,12 +29,18 @@ update_go() {
 }
 
 update_python() {
-  if [[ ! -x "./.venv/bin/pip-compile" ]]; then
-    return
+  local updated=0
+  if should_try_updating "uv" "requirements.in"; then
+    pip-compile-wrapper --upgrade requirements.in
+    updated=1
   fi
-  pip-compile-wrapper --upgrade requirements.in
-  pip-compile-wrapper --upgrade requirements-dev.in
-  commit_if_necessary "updating Python dependencies"
+  if should_try_updating "uv" "requirements-dev.in"; then
+    pip-compile-wrapper --upgrade requirements-dev.in
+    updated=1
+  fi
+  if [[ "${updated}" -eq 1 ]]; then
+    commit_if_necessary "updating Python dependencies"
+  fi
 }
 
 update_rust() {

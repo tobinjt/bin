@@ -138,7 +138,7 @@ main() {
   # PHP; there's more config later.
   brew install composer php phpunit
   # Python.
-  brew install python
+  brew install python uv
   # Rust.
   # Create the cargo directory so that `install-extra-development-tools` will
   # install packages.

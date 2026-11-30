@@ -3,14 +3,14 @@
 set -e -f -u -o pipefail
 
 main() {
+  if [[ -f requirements.in ]]; then
+    pip-compile-wrapper --upgrade requirements.in
+  fi
+  if [[ -f requirements-dev.in ]]; then
+    pip-compile-wrapper --upgrade requirements-dev.in
+  fi
   rm -rf .venv
-  python3 -m venv .venv
-  source .venv/bin/activate
-  echo "pip-tools" >> requirements.in
-  sort -u -o requirements.in requirements.in
-  pip install pip-tools
-  pip-compile-wrapper --upgrade requirements.in
-  pip install -r requirements.txt
+  setup-venv
 }
 
 main "$@"

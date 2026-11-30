@@ -3,11 +3,12 @@
 set -e -f -u -o pipefail
 
 main() {
+  # Note that `--upgrade` deliberately isn't included.
   if [[ "requirements.in" -nt "requirements.txt" ]]; then
     pip-compile-wrapper requirements.in
   fi
   if [[ "requirements-dev.in" -nt "requirements-dev.txt" ]]; then
-    compile pip-compile-wrapper-dev.in
+    pip-compile-wrapper requirements-dev.in
   fi
 }
 
