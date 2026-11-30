@@ -128,7 +128,7 @@ main() {
     (cd "${dir}" && update_git_checkout_and_push)
     # Check for unfinished changes; this happens when submodules are removed
     # because git won't delete the submodule directory.
-    (cd "${dir}" && git check-local-copy-is-clean)
+    (cd "${dir}" && git check-local-copy-is-clean --ignore-unpushed-commits)
   done
   local new_code
   new_code="$(cat "${BASH_SOURCE[0]}")"
@@ -153,7 +153,7 @@ main() {
     # because git won't delete the submodule directory.  Do this after running
     # dotfiles, otherwise there is a high chance that the next run of this
     # program will find diffs and will exit.
-    (cd "${dir}" && git check-local-copy-is-clean)
+    (cd "${dir}" && git check-local-copy-is-clean --ignore-unpushed-commits)
   done
 
   # Run config snippets.

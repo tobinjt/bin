@@ -17,13 +17,15 @@ main() {
     esac
   done
 
-  git check-local-copy-is-clean
+  git check-local-copy-is-clean --ignore-unpushed-commits
 
   # 1. Check if 'origin' exists
   if ! git remote | grep -q "origin"; then
       echo "No remote 'origin' found. Skipping."
       exit 0
   fi
+
+  git push
 
   # 2. Query the remote for the default branch name
   local REMOTE_DEFAULT

@@ -56,7 +56,7 @@ if [[ "${TYPE}" != "plugin" && "${TYPE}" != "theme" \
   usage
 fi
 cd "${WORDPRESS_BASE}"
-git check-local-copy-is-clean
+git check-local-copy-is-clean --ignore-unpushed-commits
 
 # The URL to download will be assembled using SEPARATORS and to downloaded file
 # extracted using SUBDIRS.
@@ -165,7 +165,7 @@ fi
 # --all marks deleted files for deletion in git.
 git add --all .
 # If there's anything to commit then commit it.
-if ! git check-local-copy-is-clean 2>/dev/null; then
+if ! git check-local-copy-is-clean --ignore-unpushed-commits 2>/dev/null; then
   git commit --quiet --message "chore: Installed ${NAME} ${VERSION}"
   # Loud message for when I'm upgrading everything at once.
   printf "\\n\\nInstalled %s %s\\n\\n" "${NAME}" "${VERSION}"

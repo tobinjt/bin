@@ -92,7 +92,7 @@ main() {
   printf "*** Updating in %s\\n" "${WEBSITE_DIR}"
   git pull
   git push
-  git check-local-copy-is-clean
+  git check-local-copy-is-clean --ignore-unpushed-commits
 }
 
 # Stop git looking for a commit message when 'git pull' is run.

@@ -24,7 +24,7 @@ commit_all() {
   # Update parent repo so that backups and updates work.
   cd "${dir}"
   printf "Processing %s\\n" "${dir}"
-  if ! git check-local-copy-is-clean 2>/dev/null; then
+  if ! git check-local-copy-is-clean --ignore-unpushed-commits 2>/dev/null; then
     git add "${subdir}"
     git commit -m 'chore: Updated ariane-theme.'
   fi
