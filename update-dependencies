@@ -106,7 +106,7 @@ main() {
   if git remote show | grep -q upstream; then
     return
   fi
-  check-git-repos --ignore-unpushed-commits "$(pwd)"
+  check-git-repos "$(pwd)"
 
   # keep-sorted start
   update_composer
@@ -115,7 +115,7 @@ main() {
   update_python
   update_rust
   # keep-sorted end
-  check-git-repos --ignore-unpushed-commits "$(pwd)"
+  check-git-repos "$(pwd)"
 }
 
 main "$@"
