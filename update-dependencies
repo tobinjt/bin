@@ -30,10 +30,10 @@ update_go() {
 
 update_python() {
   if should_try_updating "python" "requirements.in"; then
-    ./.venv/bin/pip-compile --upgrade --strip-extras --quiet requirements.in
+    pip-compile-wrapper --upgrade requirements.in
   fi
   if should_try_updating "python" "requirements-dev.in"; then
-    ./.venv/bin/pip-compile --upgrade --strip-extras --quiet requirements-dev.in
+    pip-compile-wrapper --upgrade requirements-dev.in
   fi
   commit_if_necessary "updating Python dependencies"
 }

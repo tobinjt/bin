@@ -9,7 +9,7 @@ main() {
   echo "pip-tools" >> requirements.in
   sort -u -o requirements.in requirements.in
   pip install pip-tools
-  ./.venv/bin/pip-compile --upgrade --strip-extras --quiet requirements.in
+  pip-compile-wrapper --upgrade requirements.in
   pip install -r requirements.txt
 }
 
