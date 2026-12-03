@@ -48,8 +48,7 @@ main() {
   fi
 
   printf "Installing hooks in %s\n" "${PWD}"
-  # TODO: remove `--force` when the migration has finished.
-  prek install --force
+  prek install
   return 0
 }
 
