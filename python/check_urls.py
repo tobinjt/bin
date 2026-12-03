@@ -26,7 +26,7 @@ import zlib
 from collections import abc as collections_abc
 from html import parser as html_parser
 from http import client as http_client
-from typing import Any, TypedDict, final, override
+from typing import TypedDict, final, override
 from urllib import parse as urllib_parse
 
 DEFAULT_TIMEOUT_SECONDS = 15.0
@@ -86,7 +86,6 @@ def clear_build_id_cache() -> None:
 class Args(argparse.Namespace):
     """Typed command-line arguments for check_urls."""
 
-    @override
     def __init__(
         self,
         urls: list[str] | None = None,
@@ -94,7 +93,6 @@ class Args(argparse.Namespace):
         max_text_chars: int = DEFAULT_MAX_TEXT_CHARS,
         pattern: str = "",
         include_page: bool = False,
-        **kwargs: Any,  # pyright: ignore [reportAny,reportExplicitAny]
     ) -> None:
         """Initializes typed command-line arguments.
 
@@ -105,7 +103,7 @@ class Args(argparse.Namespace):
             pattern: Optional case-insensitive regex pattern to search for.
             include_page: Whether to include the full page content in the JSON output.
         """
-        super().__init__(**kwargs)
+        super().__init__()
         self.urls: list[str] = list(urls) if urls is not None else []
         self.timeout: float = timeout
         self.max_text_chars: int = max_text_chars
