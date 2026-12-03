@@ -13,9 +13,9 @@ class TestBirthday(unittest.TestCase):
         # With 23 people, the probability is > 50%
         self.assertGreater(birthday.birthday(23, 365), decimal.Decimal("0.5"))
         # With 366 people, the probability is 1.
-        self.assertEqual(birthday.birthday(366, 365), decimal.Decimal("1"))
+        self.assertEqual(birthday.birthday(366, 365), decimal.Decimal(1))
         # With 1 person, the probability is 0.
-        self.assertEqual(birthday.birthday(1, 365), decimal.Decimal("0"))
+        self.assertEqual(birthday.birthday(1, 365), decimal.Decimal(0))
 
 
 class TestMain(unittest.TestCase):

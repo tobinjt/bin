@@ -15,7 +15,7 @@ permissions:
 jobs:
   pre-commit-checks:
     name: |
-      Run `black`, `basedpyright`, `mypy`, `pyrefly`, and `pytest`.
+      Run `basedpyright`, `black`, `mypy`, `pyrefly`, `pytest`, and `ruff`.
       Commits any changes made by `black`.
     runs-on: ubuntu-latest
     permissions:
@@ -41,7 +41,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install basedpyright black mypy pyrefly
+          pip install basedpyright black mypy pyrefly ruff
           pip install -r requirements.txt
 
       # keep-sorted start block=true
@@ -55,6 +55,8 @@ jobs:
         run: pyrefly check --output-format=full-text-with-github
       - name: Run pytest
         run: pytest
+      - name: Run ruff
+        run: ruff check --output-format=github .
       # keep-sorted end
 
       - name: Commit changes

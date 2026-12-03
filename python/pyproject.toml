@@ -24,3 +24,6 @@ exclude_lines = [
 [tool.pytest.ini_options]
 addopts = "--cov --cov-report=html"
 timeout = 5
+
+[tool.ruff]
+src = ["."]

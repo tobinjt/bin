@@ -133,7 +133,9 @@ def apply_extra_args(content: str, extra_args: dict[str, str]) -> str:
                 if "args" not in hook:
                     hook["args"] = []
                 hook["args"].extend(extra_args[hook_id].split())
-    return yaml.dump(config_snippet, sort_keys=False, default_flow_style=False)
+    return yaml.dump(  # pyright: ignore[reportUnknownMemberType]
+        config_snippet, sort_keys=False, default_flow_style=False
+    )
 
 
 def get_non_ignored_files() -> frozenset[str]:

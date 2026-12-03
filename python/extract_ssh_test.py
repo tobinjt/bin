@@ -44,11 +44,11 @@ class TestExtractSsh(unittest.TestCase):
         )
         mock_process.stdout = "user testuser\n"
 
-        with mock.patch.object(subprocess, "run", return_value=mock_process):
-            with self.assertRaises(KeyError):
-                extract_ssh.extract_ssh_details(
-                    ssh_args=["ssh", "testuser@example.com"]
-                )
+        with (
+            mock.patch.object(subprocess, "run", return_value=mock_process),
+            self.assertRaises(KeyError),
+        ):
+            extract_ssh.extract_ssh_details(ssh_args=["ssh", "testuser@example.com"])
 
     def test_extract_ssh_details_missing_user(self) -> None:
         """Tests that extract_ssh_details raises ValueError if user is missing."""
@@ -58,9 +58,11 @@ class TestExtractSsh(unittest.TestCase):
         )
         mock_process.stdout = "hostname example.com\n"
 
-        with mock.patch.object(subprocess, "run", return_value=mock_process):
-            with self.assertRaises(KeyError):
-                extract_ssh.extract_ssh_details(ssh_args=["ssh", "example.com"])
+        with (
+            mock.patch.object(subprocess, "run", return_value=mock_process),
+            self.assertRaises(KeyError),
+        ):
+            extract_ssh.extract_ssh_details(ssh_args=["ssh", "example.com"])
 
     def test_main_success(self) -> None:
         """Tests that main prints username@host and exits normally."""

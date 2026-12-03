@@ -100,7 +100,10 @@ class TestWorkflowUtils(fake_filesystem_unittest.TestCase):
             ],
         }
         self.create_file(
-            template_path, contents=make_github_workflows.yaml.dump(dependabot_template)
+            template_path,
+            contents=make_github_workflows.yaml.dump(  # pyright: ignore[reportUnknownMemberType]
+                dependabot_template
+            ),
         )
 
         # 1. No trigger files exist. Only github-actions should be present.
@@ -354,7 +357,10 @@ class TestWorkflowUtils(fake_filesystem_unittest.TestCase):
             ],
         }
         self.create_file(
-            template_path, contents=make_github_workflows.yaml.dump(dependabot_template)
+            template_path,
+            contents=make_github_workflows.yaml.dump(  # pyright: ignore[reportUnknownMemberType]
+                dependabot_template
+            ),
         )
 
         content = make_github_workflows.generate_dependabot_config(

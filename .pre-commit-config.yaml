@@ -206,6 +206,15 @@ repos:
       types:
       - python
       entry: mypy --ignore-missing-imports --scripts-are-modules
+  - repo: local
+    hooks:
+    - id: ruff
+      name: Run `ruff`
+      priority: linter
+      language: system
+      types:
+      - python
+      entry: ruff check
   - repo: https://github.com/pre-commit/pygrep-hooks
     rev: v1.10.0
     hooks:

@@ -4,7 +4,6 @@
 import fileinput
 import re
 import sys
-
 from collections.abc import Sequence
 
 __author__ = "johntobin@johntobin.ie (John Tobin)"
@@ -23,8 +22,9 @@ def make_natural_sort_key(something: str) -> list[str | float]:
 
 
 def main(argv: Sequence[str]):
-    for entry in sorted(fileinput.input(argv), key=make_natural_sort_key):
-        print(entry, end="")
+    with fileinput.input(argv) as lines:
+        for entry in sorted(lines, key=make_natural_sort_key):
+            print(entry, end="")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 """Tests for nines."""
 
-from io import StringIO
 import sys
 import unittest
+from io import StringIO
 from unittest import mock
 
 import nines

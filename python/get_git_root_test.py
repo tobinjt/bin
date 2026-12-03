@@ -1,8 +1,8 @@
 """Tests for get_git_root.py."""
 
 import subprocess
-from typing import cast
 import unittest
+from typing import cast
 from unittest import mock
 
 import get_git_root
@@ -32,11 +32,13 @@ class TestGetGitRoot(unittest.TestCase):
 
     def test_get_git_root_failure(self) -> None:
         """Tests that get_git_root raises an error when git command fails."""
-        with mock.patch.object(
-            subprocess, "run", side_effect=subprocess.CalledProcessError(1, "git")
+        with (
+            mock.patch.object(
+                subprocess, "run", side_effect=subprocess.CalledProcessError(1, "git")
+            ),
+            self.assertRaises(subprocess.CalledProcessError),
         ):
-            with self.assertRaises(subprocess.CalledProcessError):
-                get_git_root.get_git_root()
+            get_git_root.get_git_root()
 
 
 if __name__ == "__main__":

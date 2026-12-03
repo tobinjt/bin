@@ -21,8 +21,9 @@ import re
 import subprocess
 from typing import TypeAlias, cast, override
 
-import get_git_root
 import yaml
+
+import get_git_root
 
 __all__ = [
     "DEPENDABOT_VALIDATION_WORKFLOW",
@@ -242,7 +243,7 @@ def generate_dependabot_config(
             filtered_updates.append(update)
 
     template["updates"] = filtered_updates
-    yaml_content = yaml.dump(
+    yaml_content = yaml.dump(  # pyright: ignore[reportUnknownMemberType]
         template, Dumper=IndentDumper, sort_keys=False, default_flow_style=False
     )
     # Ensure there is a newline between list items for better readability
