@@ -12,13 +12,34 @@ import sys
 import textwrap
 import unittest
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from unittest import mock
 
 import pathspec
 from pyfakefs import fake_filesystem_unittest
 
 import linkdirs
+
+if TYPE_CHECKING:
+    from typing import override
+else:
+    try:
+        from typing import override
+    except ImportError:
+        from typing import TypeVar
+
+        _F = TypeVar("_F")
+
+        def override(method: _F, /) -> _F:
+            """Fallback no-op @override decorator for Python < 3.12.
+
+            Args:
+                method: The method being decorated.
+
+            Returns:
+                The method unchanged.
+            """
+            return method
 
 
 class TestMain(unittest.TestCase):
@@ -66,7 +87,8 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
         """Assert that two files are linked."""
         self.assertTrue(os.path.samefile(file1, file2))
 
-    def setUp(self) -> None:  # pyright: ignore [reportImplicitOverride]
+    @override
+    def setUp(self) -> None:
         # Do not truncate diffs.
         self.maxDiff: int | None = 1000000
         self.setUpPyfakefs()
@@ -1503,7 +1525,8 @@ class TestUsage(unittest.TestCase):
 class TestMisc(fake_filesystem_unittest.TestCase):
     """Tests for code that can't otherwise be tested."""
 
-    def setUp(self):  # pyright: ignore [reportImplicitOverride]
+    @override
+    def setUp(self) -> None:
         self.setUpPyfakefs()
 
     @mock.patch.object(sys, "stdout", new_callable=io.StringIO)
