@@ -2,6 +2,7 @@
 
 import os
 import pathlib
+import textwrap
 import unittest
 from typing import cast, override
 from unittest import mock
@@ -49,9 +50,9 @@ class TestWorkflowUtils(fake_filesystem_unittest.TestCase):
         self.setUpPyfakefs()
 
     def create_file(self, file_path: str, contents: str = "") -> None:
-        self.fs.create_file(  # pyright: ignore[reportUnknownMemberType]
-            file_path, contents=contents
-        )
+        path = pathlib.Path(file_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(contents, encoding="utf-8")
 
     def test_generate_workflow_basic(self) -> None:
         """Tests basic workflow generation."""
@@ -88,23 +89,17 @@ class TestWorkflowUtils(fake_filesystem_unittest.TestCase):
         script_file = str(pathlib.Path(script_dir) / "my_script.py")
         template_path = str(pathlib.Path(script_dir) / "workflows" / "dependabot.yml")
 
-        dependabot_template = {
-            "version": 2,
-            "updates": [
-                {"package-ecosystem": "github-actions"},
-                {"package-ecosystem": "gomod"},
-                {"package-ecosystem": "cargo"},
-                {"package-ecosystem": "pip"},
-                {"package-ecosystem": "composer"},
-                {"package-ecosystem": "npm"},
-            ],
-        }
-        self.create_file(
-            template_path,
-            contents=make_github_workflows.yaml.dump(  # pyright: ignore[reportUnknownMemberType]
-                dependabot_template
-            ),
-        )
+        dependabot_template = textwrap.dedent("""\
+            version: 2
+            updates:
+              - package-ecosystem: github-actions
+              - package-ecosystem: gomod
+              - package-ecosystem: cargo
+              - package-ecosystem: pip
+              - package-ecosystem: composer
+              - package-ecosystem: npm
+        """)
+        self.create_file(template_path, contents=dependabot_template)
 
         # 1. No trigger files exist. Only github-actions should be present.
         content = make_github_workflows.generate_dependabot_config(
@@ -350,18 +345,12 @@ class TestWorkflowUtils(fake_filesystem_unittest.TestCase):
         script_file = str(pathlib.Path(script_dir) / "my_script.py")
         template_path = str(pathlib.Path(script_dir) / "workflows" / "dependabot.yml")
 
-        dependabot_template = {
-            "version": 2,
-            "updates": [
-                {"package-ecosystem": "unknown"},
-            ],
-        }
-        self.create_file(
-            template_path,
-            contents=make_github_workflows.yaml.dump(  # pyright: ignore[reportUnknownMemberType]
-                dependabot_template
-            ),
-        )
+        dependabot_template = textwrap.dedent("""\
+            version: 2
+            updates:
+              - package-ecosystem: unknown
+        """)
+        self.create_file(template_path, contents=dependabot_template)
 
         content = make_github_workflows.generate_dependabot_config(
             script_file=script_file

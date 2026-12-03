@@ -15,6 +15,21 @@ import get_git_root
 import populate_pre_commit
 
 
+def _create_file(file_path: pathlib.Path | str, contents: str | bytes = "") -> None:
+    """Creates a file and any missing parent directories.
+
+    Args:
+        file_path: Path of the file to create.
+        contents: String or bytes contents to write to the file.
+    """
+    path = pathlib.Path(os.fspath(file_path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(contents, bytes):
+        path.write_bytes(contents)
+    else:
+        path.write_text(contents, encoding="utf-8")
+
+
 class TestShouldInclude(pyfakefs.fake_filesystem_unittest.TestCase):
     """Tests for the should_include_* detection functions."""
 
@@ -25,9 +40,7 @@ class TestShouldInclude(pyfakefs.fake_filesystem_unittest.TestCase):
     def create_file(
         self, file_path: pathlib.Path | str, contents: str | bytes = ""
     ) -> None:
-        self.fs.create_file(  # pyright: ignore[reportUnknownMemberType]
-            file_path, contents=contents
-        )
+        _create_file(file_path, contents=contents)
 
     def test_should_include_actionlint(self) -> None:
         self.assertFalse(
@@ -435,11 +448,16 @@ class TestPopulatePreCommit(pyfakefs.fake_filesystem_unittest.TestCase):
 
     @override
     def setUp(self) -> None:
+        snippet_files = {
+            str(path): path.read_bytes()
+            for path in populate_pre_commit.SNIPPETS_DIR.rglob("*")
+            if path.is_file()
+        }
         self.setUpPyfakefs()
-        # Add the real snippets directory to the fake filesystem
-        self.fs.add_real_directory(  # pyright: ignore[reportUnknownMemberType]
-            populate_pre_commit.SNIPPETS_DIR
-        )
+        # Copy the real snippets directory into the fake filesystem.
+        os.makedirs(populate_pre_commit.SNIPPETS_DIR, exist_ok=True)
+        for path, content in snippet_files.items():
+            _create_file(path, contents=content)
 
         # Patch the module-level constants and functions
         self.enterContext(
@@ -472,9 +490,7 @@ class TestPopulatePreCommit(pyfakefs.fake_filesystem_unittest.TestCase):
         ]
 
     def create_file(self, file_path: pathlib.Path | str, contents: str = "") -> None:
-        self.fs.create_file(  # pyright: ignore[reportUnknownMemberType]
-            file_path, contents=contents
-        )
+        _create_file(file_path, contents=contents)
 
     def test_creates_new_file(self) -> None:
         self.assertFalse(pathlib.Path(".pre-commit-config.yaml").exists())
@@ -950,9 +966,7 @@ class TestGetNonIgnoredFiles(pyfakefs.fake_filesystem_unittest.TestCase):
         os.chdir("/repo")
 
     def create_file(self, file_path: pathlib.Path | str, contents: str = "") -> None:
-        self.fs.create_file(  # pyright: ignore[reportUnknownMemberType]
-            file_path, contents=contents
-        )
+        _create_file(file_path, contents=contents)
 
     def test_basic_files(self) -> None:
         self.create_file("file1.txt")

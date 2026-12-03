@@ -93,6 +93,12 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
         self.maxDiff: int | None = 1000000
         self.setUpPyfakefs()
 
+    def create_file(self, filename: str | Path, contents: str = "") -> None:
+        """Create a file and any missing parent directories."""
+        path = Path(os.fspath(filename))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(contents, encoding="utf-8")
+
     def create_files(self, string: str):
         """Create files in a newline-separated string of files.
 
@@ -110,7 +116,6 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
             string: str, string listing files as described above.
         """
         for line in string.split("\n"):
-            # Disable "Instance of 'FakeFilesystem' has no 'create_file' member"
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
@@ -121,9 +126,7 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
                 # This allows creating a file with specific contents and then linking it
                 # later.
                 if not os.path.exists(src):
-                    self.fs.create_file(  # pyright: ignore [reportUnknownMemberType]
-                        src
-                    )
+                    self.create_file(src)
                 directory = os.path.dirname(dest)
                 if not os.path.exists(directory):
                     os.makedirs(directory)
@@ -148,9 +151,7 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
             if filename.endswith(os.sep):
                 os.makedirs(filename)
             else:
-                self.fs.create_file(  # pyright: ignore [reportUnknownMemberType]
-                    filename, contents=contents
-                )
+                self.create_file(filename, contents=contents)
 
     def test_nothing_changes(self):
         """Nothing needs to be done."""
@@ -1557,9 +1558,7 @@ class TestMisc(fake_filesystem_unittest.TestCase):
 
 
         """).strip() + "\n\n"
-        self.fs.create_file(  # pyright: ignore [reportUnknownMemberType]
-            filename, contents=contents
-        )
+        filename.write_text(contents, encoding="utf-8")
         expected = ["foo", "bar*baz", "dir/subdir"]
         actual = linkdirs.read_ignore_patterns_from_file(filename=filename)
         self.assertEqual(expected, actual)

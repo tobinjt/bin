@@ -16,6 +16,7 @@ if os.path.exists(_VENV_PYTHON) and os.path.abspath(sys.prefix) != os.path.abspa
 
 import argparse
 import dataclasses
+import io
 import pathlib
 import re
 import subprocess
@@ -243,9 +244,17 @@ def generate_dependabot_config(
             filtered_updates.append(update)
 
     template["updates"] = filtered_updates
-    yaml_content = yaml.dump(  # pyright: ignore[reportUnknownMemberType]
-        template, Dumper=IndentDumper, sort_keys=False, default_flow_style=False
-    )
+    # Drive IndentDumper directly because types-PyYAML's yaml.dump signature
+    # contains partially unknown parameter types.
+    stream = io.StringIO()
+    dumper = IndentDumper(stream, sort_keys=False, default_flow_style=False)
+    try:
+        dumper.open()
+        dumper.serialize(dumper.represent_dict(template))
+        dumper.close()
+    finally:
+        dumper.dispose()
+    yaml_content = stream.getvalue()
     # Ensure there is a newline between list items for better readability
     yaml_content = yaml_content.replace("\n  - ", "\n\n  - ")
 
