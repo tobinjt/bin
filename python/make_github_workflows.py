@@ -481,6 +481,7 @@ def main() -> None:
             extra_args=command_to_extra_args,
         )
         write_workflow(workflow.output, content)
+        print(f"Updated {workflow.output}")
 
 
 if __name__ == "__main__":
