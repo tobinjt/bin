@@ -17,7 +17,12 @@ main() {
   fi
 
   rm -rf .venv
-  python3 -m venv .venv
+  if ! python3 -m venv .venv; then
+    # Support TrueNAS SCALE where the `ensurepip` module isn't available.
+    curl -sSLO https://bootstrap.pypa.io/virtualenv.pyz
+    python3 virtualenv.pyz .venv
+    rm virtualenv.pyz
+  fi
   source .venv/bin/activate
   pip install -r "${requirements_file}"
 }
