@@ -2,30 +2,6 @@
 
 <!-- markdownlint-disable MD025 -->
 
-This directory contains a collection of standalone Python utility scripts and
-tools used for system administration and personal tasks. These scripts are
-designed to be run directly from the command line.
-
-# Building and Running
-
-Since these are Python scripts, there is no build step.
-
-## Running Scripts
-
-Scripts contain a shebang `#!/usr/bin/env python3` and can be executed directly
-if marked executable:
-
-```bash
-./linkdirs.py --help
-./birthday.py
-```
-
-Or via the python interpreter:
-
-```bash
-python3 cron_to_plist.py [arguments]
-```
-
 ## Testing
 
 The project uses `pytest` for testing. Each script typically has a corresponding
@@ -67,7 +43,7 @@ Configuration is handled in `pytest.ini`, which sets default options (e.g.,
 - **Documentation:** All modules and functions include docstrings. Module-level
   docstrings provide a high-level summary and usage examples.
 - **Formatting:** Code is consistent and clean, formatted with `black`.
-- **Linting:** Code must be linted with `basedpyright`.
+- **Linting:** Code must be linted with `basedpyright` and `ruff`.
 - **Dependencies:** Standard library is heavily utilized, but some scripts
   import external modules (e.g., `pyfakefs` in tests).
 - **Testing:**
