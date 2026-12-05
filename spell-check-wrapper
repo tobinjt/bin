@@ -11,8 +11,14 @@ main() {
   local FILE_TO_CHECK="$1"
 
   if ! command -v aspell &> /dev/null; then
+    if is_mac_os && type brew >& /dev/null; then
+      brew install aspell
+    elif is_linux && type apt >&/dev/null; then
+      sudo apt install aspell aspell-en
+    else
       echo "Spell check requires 'aspell'. Please install it."
       return 0
+    fi
   fi
 
   # Transform the dict into the format aspell expects.

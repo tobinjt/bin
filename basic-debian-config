@@ -9,6 +9,8 @@ packages_to_install() {
   sed -e '/#/d' <<END_OF_PACKAGES
     # keep-sorted start
     aptitude
+    aspell
+    aspell-en
     bash-doc
     bat
     dlocate
