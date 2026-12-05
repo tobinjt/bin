@@ -56,11 +56,11 @@ jobs:
       - name: Run pytest
         run: pytest
       - name: Run ruff
-        run: ruff check --output-format=github .
+        run: ruff check --fix --output-format=github .
       # keep-sorted end
 
       - name: Commit changes
         uses: stefanzweifel/git-auto-commit-action@v7.2.1
         with:
-          commit_message: "style: automatic black fixes"
+          commit_message: "style: automatic black and/or ruff fixes"
           file_pattern: '**.py'
