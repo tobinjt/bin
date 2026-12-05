@@ -12,7 +12,7 @@ main() {
     return 1
   fi
   if [[ .venv/bin/activate -nt "${requirements_file}" ]]; then
-    echo "venv looks newer than ${requirements_file}, skipping setup"
+    echo ".venv/bin/activate is newer than ${requirements_file}, skipping setup"
     return 0
   fi
 
