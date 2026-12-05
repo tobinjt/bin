@@ -24,7 +24,7 @@ mdformat-config==0.2.1
     # via -r requirements-dev.in
 mdformat-footnote==0.1.3
     # via mdformat-myst
-mdformat-front-matters==2.0.0
+mdformat-front-matters==2.2.0
     # via mdformat-myst
 mdformat-gfm==1.0.0
     # via mdformat-myst
@@ -92,7 +92,7 @@ urwid==5.2.1
     #   urwid-readline
 urwid-readline==0.15.1
     # via pudb
-wcwidth==0.9.5
+wcwidth==0.9.6
     # via
     #   mdformat-gfm
     #   urwid
