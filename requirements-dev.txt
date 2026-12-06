@@ -82,7 +82,7 @@ taplo==0.9.3
     # via mdformat-config
 toml==0.10.2
     # via mdformat-front-matters
-types-pyyaml==6.0.12.20261122
+types-pyyaml==6.0.12.20261206
     # via -r requirements-dev.in
 typing-extensions==4.16.0
     # via pudb
