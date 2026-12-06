@@ -47,8 +47,10 @@ update_rust() {
   if should_try_updating "cargo" "Cargo.toml"; then
     cargo update
     commit_if_necessary "cargo update"
+    # New packages won't be accepted until they are old enough, but `cargo
+    # upgrade` will still try to use them and then `cargo update` will fail.
     cargo upgrade
-    cargo update
+    cargo update || git restore Cargo.toml
     commit_if_necessary "cargo upgrade"
     # `cargo update` doesn't always update dependencies, neither does
     # Dependabot, and nothing seems to remove unnecessary dependencies from
@@ -56,6 +58,7 @@ update_rust() {
     # Workaround this by deleting Cargo.lock and regenerating it.
     rm -f Cargo.lock
     cargo upgrade
+    cargo update || git restore Cargo.toml
     commit_if_necessary "cargo upgrade after deleting Cargo.lock"
   fi
 }
@@ -80,7 +83,9 @@ update_composer() {
 
 update_npm() {
   if should_try_updating "npm" "package.json"; then
-    npm update
+    # New packages won't be accepted until they are old enough, but NPM will
+    # still try to use them and fail.
+    npm update || true
     # shellcheck disable=SC2016
     commit_if_necessary '`npm` update'
 
