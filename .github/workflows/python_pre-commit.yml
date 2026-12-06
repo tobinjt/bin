@@ -43,7 +43,11 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install basedpyright black mypy pyrefly ruff
-          pip install -r requirements.txt
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements-dev.txt
+          echo "${PWD}/.venv/bin" >> "${GITHUB_PATH}"
+          echo "VIRTUAL_ENV=${PWD}/.venv" >> "${GITHUB_ENV}"
 
       # keep-sorted start block=true
       - name: Run basedpyright
