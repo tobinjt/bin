@@ -1484,6 +1484,564 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
                 output,
             )
 
+    def test_two_ignore_files_and_two_source_dirs_reinclusion(self):
+        """Filtering and re-inclusion work across two ignore files and two sources."""
+        personal_dir = "/src/personal"
+        work_dir = "/src/work"
+        dest_dir = "/dest"
+        files_to_create = f"""
+        {personal_dir}/personal_top:p_top
+        {personal_dir}/dir/excluded_personal:p_excl
+        {personal_dir}/dir/subdir1/excluded_sibling:p_sib
+        {personal_dir}/dir/subdir1/subdir2/keep_personal:p_keep
+        {personal_dir}/dir/subdir1/subdir2/nested/keep_nested_personal:p_nested
+        {personal_dir}/dir/subdir1/subdir2/secret_at_work:p_secret
+        {personal_dir}/dir/subdir3/excluded_subdir3:p_sub3
+        {work_dir}/work_top:w_top
+        {work_dir}/dir/excluded_work:w_excl
+        {work_dir}/dir/subdir4/excluded_work_sibling:w_sib
+        {work_dir}/dir/subdir4/subdir5/keep_work:w_keep
+        {work_dir}/dir/subdir4/subdir5/nested/keep_nested_work:w_nested
+        {work_dir}/dir/subdir1/subdir2/work_in_personal_subdir:w_in_p
+        {work_dir}/dir/subdir6/excluded_subdir6:w_sub6
+        """
+        self.create_files(files_to_create)
+
+        personal_ignore = "/etc/personal_ignore"
+        work_ignore = "/etc/work_ignore"
+        self.create_file(
+            personal_ignore,
+            textwrap.dedent("""
+                # Exclude dir except subdir1/subdir2.
+                dir
+                !dir/subdir1/subdir2
+            """),
+        )
+        self.create_file(
+            work_ignore,
+            textwrap.dedent("""
+                # Re-include work subdirectories and re-exclude one personal file.
+                !dir/subdir4/subdir5
+                dir/subdir1/subdir2/secret_at_work
+            """),
+        )
+
+        actual = linkdirs.real_main(
+            argv=[
+                "linkdirs",
+                f"--ignore_file={personal_ignore}",
+                f"--ignore_file={work_ignore}",
+                personal_dir,
+                work_dir,
+                dest_dir,
+            ]
+        )
+        self.assertEqual([], actual)
+
+        found_files: list[str] = []
+        for dirpath, _unused_dirs, filenames in os.walk(dest_dir):
+            for filename in filenames:
+                found_files.append(os.path.join(dirpath, filename))
+        expected_personal = [
+            "personal_top",
+            "dir/subdir1/subdir2/keep_personal",
+            "dir/subdir1/subdir2/nested/keep_nested_personal",
+        ]
+        expected_work = [
+            "work_top",
+            "dir/subdir1/subdir2/work_in_personal_subdir",
+            "dir/subdir4/subdir5/keep_work",
+            "dir/subdir4/subdir5/nested/keep_nested_work",
+        ]
+        expected_all = [
+            os.path.join(dest_dir, rel) for rel in expected_personal + expected_work
+        ]
+        self.assertCountEqual(expected_all, found_files)
+        for rel in expected_personal:
+            self.assert_files_are_linked(
+                os.path.join(personal_dir, rel), os.path.join(dest_dir, rel)
+            )
+        for rel in expected_work:
+            self.assert_files_are_linked(
+                os.path.join(work_dir, rel), os.path.join(dest_dir, rel)
+            )
+        for excluded in [
+            "dir/excluded_personal",
+            "dir/excluded_work",
+            "dir/subdir1/excluded_sibling",
+            "dir/subdir1/subdir2/secret_at_work",
+            "dir/subdir3",
+            "dir/subdir4/excluded_work_sibling",
+            "dir/subdir6",
+        ]:
+            self.assertFalse(os.path.exists(os.path.join(dest_dir, excluded)))
+
+        # Verify unexpected-file reporting respects re-inclusions from both
+        # ignore files while ignoring excluded siblings.
+        self.create_files(f"""
+        {dest_dir}/dir/ignored_extra
+        {dest_dir}/dir/subdir4/ignored_sibling_extra
+        {dest_dir}/dir/subdir1/subdir2/stale_personal
+        {dest_dir}/dir/subdir4/subdir5/stale_work
+        """)
+        with mock.patch.object(sys, "stdout", new_callable=io.StringIO) as mock_stdout:
+            unexpected = linkdirs.real_main(
+                argv=[
+                    "linkdirs",
+                    "--debug_file_exclusion",
+                    f"--ignore_file={personal_ignore}",
+                    f"--ignore_file={work_ignore}",
+                    "--report_unexpected_files",
+                    "--ignore_unexpected_children",
+                    personal_dir,
+                    work_dir,
+                    dest_dir,
+                ]
+            )
+            debug_output = mock_stdout.getvalue()
+        self.assertEqual(
+            [
+                f"Unexpected file: {dest_dir}/dir/subdir1/subdir2/stale_personal",
+                f"Unexpected file: {dest_dir}/dir/subdir4/subdir5/stale_work",
+                f"rm {dest_dir}/dir/subdir1/subdir2/stale_personal"
+                + f" {dest_dir}/dir/subdir4/subdir5/stale_work",
+            ],
+            unexpected,
+        )
+        self.assertIn(
+            f"DEBUG: Traversing ignored directory {Path(work_dir) / 'dir'}: "
+            + "matched ignore pattern dir, but may contain re-included entries",
+            debug_output,
+        )
+        self.assertIn(
+            f"DEBUG: Including {Path(work_dir) / 'dir' / 'subdir4' / 'subdir5'}: "
+            + "matched negation pattern !dir/subdir4/subdir5",
+            debug_output,
+        )
+        self.assertIn(
+            f"DEBUG: Excluding {Path(personal_dir) / 'dir' / 'subdir1' / 'subdir2' / 'secret_at_work'}: "
+            + "matched ignore pattern dir/subdir1/subdir2/secret_at_work",
+            debug_output,
+        )
+
+    def test_two_ignore_files_with_trailing_slashes_and_two_sources(self):
+        """Trailing-slash directory patterns and negations work across two ignore files."""
+        personal_dir = "/src/personal"
+        work_dir = "/src/work"
+        dest_dir = "/dest"
+        self.create_files(f"""
+        {personal_dir}/dir/excluded_personal
+        {personal_dir}/dir/subdir1/subdir2/keep_personal
+        {personal_dir}/dir/subdir1/subdir2/nested/deep_personal
+        {work_dir}/dir/excluded_work
+        {work_dir}/dir/subdir4/subdir5/keep_work
+        {work_dir}/dir/subdir4/subdir5/nested/deep_work
+        {work_dir}/.config/app/ignored_work
+        {work_dir}/.config/app/sub1/sub2/keep_dotdir
+        """)
+        personal_ignore = "/etc/personal_ignore"
+        work_ignore = "/etc/work_ignore"
+        self.create_file(
+            personal_ignore,
+            textwrap.dedent("""
+                dir/
+                !dir/subdir1/subdir2/
+                .config/app/
+            """),
+        )
+        self.create_file(
+            work_ignore,
+            textwrap.dedent("""
+                !dir/subdir4/subdir5/
+                !.config/app/sub1/sub2/
+            """),
+        )
+
+        # Pass work_dir before personal_dir to verify source directory order
+        # does not affect ignore-file filtering.
+        actual = linkdirs.real_main(
+            argv=[
+                "linkdirs",
+                f"--ignore_file={personal_ignore}",
+                f"--ignore_file={work_ignore}",
+                work_dir,
+                personal_dir,
+                dest_dir,
+            ]
+        )
+        self.assertEqual([], actual)
+
+        found_files: list[str] = []
+        for dirpath, _unused_dirs, filenames in os.walk(dest_dir):
+            for filename in filenames:
+                found_files.append(os.path.join(dirpath, filename))
+        expected = [
+            os.path.join(dest_dir, "dir/subdir1/subdir2/keep_personal"),
+            os.path.join(dest_dir, "dir/subdir1/subdir2/nested/deep_personal"),
+            os.path.join(dest_dir, "dir/subdir4/subdir5/keep_work"),
+            os.path.join(dest_dir, "dir/subdir4/subdir5/nested/deep_work"),
+            os.path.join(dest_dir, ".config/app/sub1/sub2/keep_dotdir"),
+        ]
+        self.assertCountEqual(expected, found_files)
+
+    def test_two_ignore_files_order_precedence(self):
+        """Later --ignore_file entries override earlier ones."""
+        personal_dir = "/src/personal"
+        work_dir = "/src/work"
+        self.create_files(f"""
+        {personal_dir}/dir/excluded_personal
+        {personal_dir}/dir/subdir1/subdir2/keep_personal
+        {work_dir}/dir/excluded_work
+        {work_dir}/dir/subdir4/subdir5/keep_work
+        """)
+        personal_ignore = "/etc/personal_ignore"
+        work_ignore = "/etc/work_ignore"
+        self.create_file(
+            personal_ignore,
+            textwrap.dedent("""
+                dir
+                !dir/subdir1/subdir2
+            """),
+        )
+        self.create_file(
+            work_ignore,
+            textwrap.dedent("""
+                !dir/subdir4/subdir5
+            """),
+        )
+
+        # When work_ignore comes BEFORE personal_ignore, 'dir' in personal_ignore
+        # appears after '!dir/subdir4/subdir5' and re-excludes it.
+        dest_work_first = "/dest_work_first"
+        actual = linkdirs.real_main(
+            argv=[
+                "linkdirs",
+                f"--ignore_file={work_ignore}",
+                f"--ignore_file={personal_ignore}",
+                personal_dir,
+                work_dir,
+                dest_work_first,
+            ]
+        )
+        self.assertEqual([], actual)
+        self.assert_files_are_linked(
+            os.path.join(personal_dir, "dir/subdir1/subdir2/keep_personal"),
+            os.path.join(dest_work_first, "dir/subdir1/subdir2/keep_personal"),
+        )
+        self.assertFalse(
+            os.path.exists(
+                os.path.join(dest_work_first, "dir/subdir4/subdir5/keep_work")
+            )
+        )
+
+        # When personal_ignore comes BEFORE work_ignore, '!dir/subdir4/subdir5'
+        # appears after 'dir' and re-includes it.
+        dest_personal_first = "/dest_personal_first"
+        actual = linkdirs.real_main(
+            argv=[
+                "linkdirs",
+                f"--ignore_file={personal_ignore}",
+                f"--ignore_file={work_ignore}",
+                personal_dir,
+                work_dir,
+                dest_personal_first,
+            ]
+        )
+        self.assertEqual([], actual)
+        self.assert_files_are_linked(
+            os.path.join(personal_dir, "dir/subdir1/subdir2/keep_personal"),
+            os.path.join(dest_personal_first, "dir/subdir1/subdir2/keep_personal"),
+        )
+        self.assert_files_are_linked(
+            os.path.join(work_dir, "dir/subdir4/subdir5/keep_work"),
+            os.path.join(dest_personal_first, "dir/subdir4/subdir5/keep_work"),
+        )
+
+    def test_two_source_dirs_disjoint_and_merged_subdirs(self):
+        """Two source directories link disjoint files and merge shared subdirs."""
+        src1 = "/src/one"
+        src2 = "/src/two"
+        dest_dir = "/dest"
+        self.create_files(f"""
+        {src1}/only_in_1:from1
+        {src1}/dir1/file_a:a
+        {src1}/shared/from_1:s1
+        {src1}/shared/nested/file_1:n1
+        {src1}/empty_in_1/
+        {src2}/only_in_2:from2
+        {src2}/dir2/file_b:b
+        {src2}/shared/from_2:s2
+        {src2}/shared/nested/file_2:n2
+        {src2}/empty_in_2/
+        """)
+
+        actual = linkdirs.real_main(
+            argv=["linkdirs", f"{src1}/", f"{src2}/", f"{dest_dir}/"]
+        )
+        self.assertEqual([], actual)
+
+        for rel in [
+            "only_in_1",
+            "dir1/file_a",
+            "shared/from_1",
+            "shared/nested/file_1",
+        ]:
+            self.assert_files_are_linked(
+                os.path.join(src1, rel), os.path.join(dest_dir, rel)
+            )
+        for rel in [
+            "only_in_2",
+            "dir2/file_b",
+            "shared/from_2",
+            "shared/nested/file_2",
+        ]:
+            self.assert_files_are_linked(
+                os.path.join(src2, rel), os.path.join(dest_dir, rel)
+            )
+        self.assertTrue(os.path.isdir(os.path.join(dest_dir, "empty_in_1")))
+        self.assertTrue(os.path.isdir(os.path.join(dest_dir, "empty_in_2")))
+
+    def test_two_source_dirs_duplicate_file_conflict(self):
+        """A file present in both source directories reports an error unless --force."""
+        src1 = "/src/one"
+        src2 = "/src/two"
+        dest_dir = "/dest"
+        self.create_files(f"""
+        {src1}/conflict_diff:from_src1
+        {src2}/conflict_diff:from_src2
+        {src1}/conflict_same:identical
+        {src2}/conflict_same:identical
+        {src1}/unique1:u1
+        {src2}/unique2:u2
+        """)
+
+        actual = linkdirs.real_main(argv=["linkdirs", src1, src2, dest_dir])
+        self.assertEqual(
+            [
+                f"{dest_dir}/conflict_diff: link count is 2; is this file present in"
+                + " multiple source directories?",
+                f"{dest_dir}/conflict_same: link count is 2; is this file present in"
+                + " multiple source directories?",
+            ],
+            actual,
+        )
+        # First source directory's files remain linked without --force.
+        self.assert_files_are_linked(
+            os.path.join(src1, "conflict_diff"),
+            os.path.join(dest_dir, "conflict_diff"),
+        )
+        self.assert_files_are_linked(
+            os.path.join(src1, "conflict_same"),
+            os.path.join(dest_dir, "conflict_same"),
+        )
+        self.assert_files_are_linked(
+            os.path.join(src1, "unique1"), os.path.join(dest_dir, "unique1")
+        )
+        self.assert_files_are_linked(
+            os.path.join(src2, "unique2"), os.path.join(dest_dir, "unique2")
+        )
+
+        # With --force, the later source directory overwrites the destination link.
+        actual_force = linkdirs.real_main(
+            argv=["linkdirs", "--force", src1, src2, dest_dir]
+        )
+        self.assertEqual([], actual_force)
+        self.assert_files_are_linked(
+            os.path.join(src2, "conflict_diff"),
+            os.path.join(dest_dir, "conflict_diff"),
+        )
+        self.assert_files_are_linked(
+            os.path.join(src2, "conflict_same"),
+            os.path.join(dest_dir, "conflict_same"),
+        )
+
+    def test_two_source_dirs_report_and_delete_unexpected_files(self):
+        """Unexpected files checks account for expected files from all sources."""
+        src1 = "/src/one"
+        src2 = "/src/two"
+        dest_dir = "/dest"
+        self.create_files(f"""
+        {src1}/top1
+        {src1}/dir1/f1
+        {src1}/shared/s1
+        {src2}/top2
+        {src2}/dir2/f2
+        {src2}/shared/s2
+        {dest_dir}/unexpected_top
+        {dest_dir}/dir1/unexpected_in_1
+        {dest_dir}/dir2/unexpected_in_2
+        {dest_dir}/shared/unexpected_in_shared
+        {dest_dir}/shared/unexpected_subdir/
+        {dest_dir}/unmanaged_top_dir/keep_me
+        {dest_dir}/top_symlink->/tmp/target
+        """)
+
+        reported = linkdirs.real_main(
+            argv=[
+                "linkdirs",
+                "--report_unexpected_files",
+                "--ignore_unexpected_children",
+                src1,
+                src2,
+                dest_dir,
+            ]
+        )
+        self.assertEqual(
+            [
+                f"Unexpected directory: {dest_dir}/shared/unexpected_subdir",
+                f"Unexpected file: {dest_dir}/dir1/unexpected_in_1",
+                f"Unexpected file: {dest_dir}/dir2/unexpected_in_2",
+                f"Unexpected file: {dest_dir}/shared/unexpected_in_shared",
+                f"Unexpected file: {dest_dir}/unexpected_top",
+                f"rm {dest_dir}/dir1/unexpected_in_1"
+                + f" {dest_dir}/dir2/unexpected_in_2"
+                + f" {dest_dir}/shared/unexpected_in_shared"
+                + f" {dest_dir}/unexpected_top",
+                f"rmdir {dest_dir}/shared/unexpected_subdir",
+            ],
+            reported,
+        )
+
+        # Delete unexpected files and directories with --force, keeping all
+        # linked files from both sources and ignored top-level entries.
+        deleted = linkdirs.real_main(
+            argv=[
+                "linkdirs",
+                "--delete_unexpected_files",
+                "--ignore_unexpected_children",
+                "--force",
+                src1,
+                src2,
+                dest_dir,
+            ]
+        )
+        self.assertEqual([], deleted)
+        self.assert_files_are_linked(
+            os.path.join(src1, "top1"), os.path.join(dest_dir, "top1")
+        )
+        self.assert_files_are_linked(
+            os.path.join(src1, "dir1/f1"), os.path.join(dest_dir, "dir1/f1")
+        )
+        self.assert_files_are_linked(
+            os.path.join(src1, "shared/s1"), os.path.join(dest_dir, "shared/s1")
+        )
+        self.assert_files_are_linked(
+            os.path.join(src2, "top2"), os.path.join(dest_dir, "top2")
+        )
+        self.assert_files_are_linked(
+            os.path.join(src2, "dir2/f2"), os.path.join(dest_dir, "dir2/f2")
+        )
+        self.assert_files_are_linked(
+            os.path.join(src2, "shared/s2"), os.path.join(dest_dir, "shared/s2")
+        )
+        self.assertFalse(os.path.exists(os.path.join(dest_dir, "unexpected_top")))
+        self.assertFalse(os.path.exists(os.path.join(dest_dir, "dir1/unexpected_in_1")))
+        self.assertFalse(os.path.exists(os.path.join(dest_dir, "dir2/unexpected_in_2")))
+        self.assertFalse(
+            os.path.exists(os.path.join(dest_dir, "shared/unexpected_in_shared"))
+        )
+        self.assertFalse(
+            os.path.exists(os.path.join(dest_dir, "shared/unexpected_subdir"))
+        )
+        self.assertTrue(
+            os.path.exists(os.path.join(dest_dir, "unmanaged_top_dir/keep_me"))
+        )
+        self.assertTrue(os.path.lexists(os.path.join(dest_dir, "top_symlink")))
+
+    def test_two_source_dirs_diffs_errors_and_permissions(self):
+        """Diffs, identical-content replacement, errors, and perms work across sources."""
+        src1 = "/src/one"
+        src2 = "/src/two"
+        dest_dir = "/dest"
+        self.create_files(f"""
+        {src1}/diff1:src1_val
+        {dest_dir}/diff1:dest1_val
+        {src2}/diff2:src2_val
+        {dest_dir}/diff2:dest2_val
+        {src1}/same1:same_content_1
+        {dest_dir}/same1:same_content_1
+        {src2}/same2:same_content_2
+        {dest_dir}/same2:same_content_2
+        {src1}/shared/file1:1
+        {src2}/shared/file2:2
+        {src1}/cross_conflict/in_dir:from_dir
+        {src2}/cross_conflict:from_file
+        {src2}/empty_dir_conflict/
+        {dest_dir}/empty_dir_conflict:not_a_dir
+        """)
+        os.chmod(os.path.join(src1, "shared"), 0o755)
+        os.chmod(os.path.join(src2, "shared"), 0o700)
+        os.symlink(os.path.join(src1, "diff1"), os.path.join(src1, "sym1"))
+        os.symlink(os.path.join(src2, "diff2"), os.path.join(src2, "sym2"))
+
+        with mock.patch.object(sys, "stdout", new_callable=io.StringIO) as mock_stdout:
+            actual = linkdirs.real_main(argv=["linkdirs", src1, src2, dest_dir])
+            stdout = mock_stdout.getvalue()
+
+        actual = [re.sub(r"\t.*$", "\t", line) for line in actual]
+        expected = [
+            f"--- {dest_dir}/diff1\t",
+            f"+++ {src1}/diff1\t",
+            "@@ -1 +1 @@",
+            "-dest1_val",
+            "+src1_val",
+            f"--- {dest_dir}/diff2\t",
+            f"+++ {src2}/diff2\t",
+            "@@ -1 +1 @@",
+            "-dest2_val",
+            "+src2_val",
+            f"Ignoring symbolic link {src1}/sym1",
+            f"{dest_dir}/empty_dir_conflict is not a directory",
+            f"{dest_dir}/cross_conflict: is not a file",
+            f"Ignoring symbolic link {src2}/sym2",
+        ]
+        self.assertEqual(expected, actual)
+        self.assert_files_are_linked(
+            os.path.join(src1, "same1"), os.path.join(dest_dir, "same1")
+        )
+        self.assert_files_are_linked(
+            os.path.join(src2, "same2"), os.path.join(dest_dir, "same2")
+        )
+        self.assertIn(f"{src1}/same1 and {dest_dir}/same1", stdout)
+        self.assertIn(f"{src2}/same2 and {dest_dir}/same2", stdout)
+        self.assertEqual(
+            0o700,
+            stat.S_IMODE(os.stat(os.path.join(dest_dir, "shared")).st_mode),
+        )
+
+    def test_two_source_dirs_dryrun(self):
+        """Dry-run across two source directories prints actions without modifying dest."""
+        src1 = "/src/one"
+        src2 = "/src/two"
+        dest_dir = "/dest"
+        self.create_files(f"""
+        {src1}/a/file1:one
+        {src2}/b/file2:two
+        {dest_dir}/
+        """)
+
+        with mock.patch.object(sys, "stdout", new_callable=io.StringIO) as mock_stdout:
+            actual = linkdirs.real_main(
+                argv=["linkdirs", "--dryrun", src1, src2, dest_dir]
+            )
+            output = mock_stdout.getvalue()
+
+        self.assertEqual([], actual)
+        self.assertEqual(
+            "\n".join(
+                [
+                    f"mkdir {dest_dir}/a",
+                    f"ln {src1}/a/file1 {dest_dir}/a/file1",
+                    f"mkdir {dest_dir}/b",
+                    f"ln {src2}/b/file2 {dest_dir}/b/file2",
+                    "",
+                ]
+            ),
+            output,
+        )
+        self.assertFalse(os.path.exists(os.path.join(dest_dir, "a")))
+        self.assertFalse(os.path.exists(os.path.join(dest_dir, "b")))
+
 
 class TestUsage(unittest.TestCase):
     """Tests for usage messages."""
