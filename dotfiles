@@ -15,7 +15,8 @@ list_config_snippets() {
 
 main() {
   local IGNORE_FILENAME=".dotfiles.ignore"
-  readonly IGNORE_FILENAME
+  local AFTER_IGNORE_FILENAME=".dotfiles.ignore.after"
+  readonly IGNORE_FILENAME AFTER_IGNORE_FILENAME
   local flags=("--ignore_symlinks" "--diff_tool=nvim -d") later_flags=()
   local return_early=0 run_config_snippets=1 opt
   while getopts ":dfhnrRX" opt "$@"; do
@@ -30,10 +31,14 @@ main() {
       h)
         cat <<END_OF_HELP
 Usage: $0 [-d] [-f] [-n] [-r] [-R] [-X]
-Links files in ${HOME}/src/*dotfiles* to ${HOME}
-Files and directories listed in ${HOME}/src/*dotfiles*/${IGNORE_FILENAME} will
-be ignored.  Note: ${IGNORE_FILENAME} lists are global, not scoped to the
-directory containing them.
+- Links files in ${HOME}/src/*dotfiles* to ${HOME}
+- Files and directories listed in ${HOME}/src/*dotfiles*/${IGNORE_FILENAME} and
+  ${HOME}/src/*dotfiles*/${AFTER_IGNORE_FILENAME} will be ignored.
+- All ${IGNORE_FILENAME} files will be processed first, followed by all
+  ${AFTER_IGNORE_FILENAME} files, allowing for targeted re-inclusion and
+  overrides.
+- ${IGNORE_FILENAME} and ${AFTER_IGNORE_FILENAME} lists are global, not scoped
+  to the directory containing them.
 
 Options:
   -f: force overwrite of files that differ.
@@ -66,17 +71,21 @@ END_OF_HELP
     esac
   done
 
-  local SKIP_FILES=() SOURCE_DIRS=() dir
+  local SKIP_FILES=() AFTER_SKIP_FILES=() SOURCE_DIRS=() dir
   for dir in $(dotfiles_sources); do
     SOURCE_DIRS+=("${dir}")
     if [[ -f "${dir}/${IGNORE_FILENAME}" ]]; then
       SKIP_FILES+=("--ignore_file=${dir}/${IGNORE_FILENAME}")
     fi
+    if [[ -f "${dir}/${AFTER_IGNORE_FILENAME}" ]]; then
+      AFTER_SKIP_FILES+=("--ignore_file=${dir}/${AFTER_IGNORE_FILENAME}")
+    fi
   done
-  readonly SKIP_FILES SOURCE_DIRS
+  readonly SKIP_FILES AFTER_SKIP_FILES SOURCE_DIRS
 
   linkdirs \
     "${SKIP_FILES[@]:+${SKIP_FILES[@]}}" \
+    "${AFTER_SKIP_FILES[@]:+${AFTER_SKIP_FILES[@]}}" \
     "${flags[@]:+${flags[@]}}" \
     "${later_flags[@]:+${later_flags[@]}}" \
     "${SOURCE_DIRS[@]}" \
