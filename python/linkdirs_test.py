@@ -1400,8 +1400,6 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
                     "ln /a/b/c/file3 /z/y/x/file3",
                     "ln /a/b/c/dir1/file1 /z/y/x/dir1/file1",
                     "ln /a/b/c/dir2/file1 /z/y/x/dir2/file1",
-                    "ln /a/b/c/dir3/file1 /z/y/x/dir3/file1",
-                    "ln /a/b/c/dir4/file1 /z/y/x/dir4/file1",
                     "",
                 ]
             )
@@ -1966,8 +1964,8 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
         {src2}/shared/file2:2
         {src1}/cross_conflict/in_dir:from_dir
         {src2}/cross_conflict:from_file
-        {src2}/empty_dir_conflict/
-        {dest_dir}/empty_dir_conflict:not_a_dir
+        {src2}/dir_conflict/file:x
+        {dest_dir}/dir_conflict:not_a_dir
         """)
         os.chmod(os.path.join(src1, "shared"), 0o755)
         os.chmod(os.path.join(src2, "shared"), 0o700)
@@ -1991,7 +1989,7 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
             "-dest2_val",
             "+src2_val",
             f"Ignoring symbolic link {src1}/sym1",
-            f"{dest_dir}/empty_dir_conflict is not a directory",
+            f"{dest_dir}/dir_conflict is not a directory",
             f"{dest_dir}/cross_conflict: is not a file",
             f"Ignoring symbolic link {src2}/sym2",
         ]
@@ -2041,6 +2039,146 @@ class TestIntegration(fake_filesystem_unittest.TestCase):
         )
         self.assertFalse(os.path.exists(os.path.join(dest_dir, "a")))
         self.assertFalse(os.path.exists(os.path.join(dest_dir, "b")))
+
+    def test_dest_is_not_a_directory_non_empty_source_dir(self):
+        """Non-directory dest conflicts report errors without crashing into children."""
+        src_dir = "/src"
+        dest_dir = "/dest"
+        self.create_files(f"""
+        {src_dir}/dir_file/file1:one
+        {src_dir}/dir_file/nested/file2:two
+        {src_dir}/dir_dangling/file3:three
+        {src_dir}/ok/good_file:good
+        {dest_dir}/dir_file:blocking_file
+        {dest_dir}/dir_dangling->/nonexistent/target
+        """)
+
+        actual = linkdirs.real_main(argv=["linkdirs", src_dir, dest_dir])
+        self.assertEqual(
+            [
+                f"{dest_dir}/dir_dangling is not a directory",
+                f"{dest_dir}/dir_file is not a directory",
+            ],
+            actual,
+        )
+        self.assert_files_are_linked(
+            os.path.join(src_dir, "ok/good_file"),
+            os.path.join(dest_dir, "ok/good_file"),
+        )
+        self.assertTrue(os.path.isfile(os.path.join(dest_dir, "dir_file")))
+        self.assertTrue(os.path.islink(os.path.join(dest_dir, "dir_dangling")))
+
+        # --force --dryrun reports the unlink/mkdir/ln plan without mutating dest.
+        with mock.patch.object(sys, "stdout", new_callable=io.StringIO) as mock_stdout:
+            actual_dryrun = linkdirs.real_main(
+                argv=["linkdirs", "--force", "--dryrun", src_dir, dest_dir]
+            )
+            dryrun_output = mock_stdout.getvalue()
+        self.assertEqual([], actual_dryrun)
+        self.assertEqual(
+            "\n".join(
+                [
+                    f"rm {dest_dir}/dir_dangling",
+                    f"mkdir {dest_dir}/dir_dangling",
+                    f"rm {dest_dir}/dir_file",
+                    f"mkdir {dest_dir}/dir_file",
+                    f"ln {src_dir}/dir_dangling/file3 {dest_dir}/dir_dangling/file3",
+                    f"mkdir {dest_dir}/dir_file/nested",
+                    f"ln {src_dir}/dir_file/file1 {dest_dir}/dir_file/file1",
+                    f"ln {src_dir}/dir_file/nested/file2"
+                    + f" {dest_dir}/dir_file/nested/file2",
+                    "",
+                ]
+            ),
+            dryrun_output,
+        )
+        self.assertTrue(os.path.isfile(os.path.join(dest_dir, "dir_file")))
+        self.assertTrue(os.path.islink(os.path.join(dest_dir, "dir_dangling")))
+
+        # --force replaces non-directories and links all nested files.
+        actual_force = linkdirs.real_main(
+            argv=["linkdirs", "--force", src_dir, dest_dir]
+        )
+        self.assertEqual([], actual_force)
+        for rel in ["dir_file/file1", "dir_file/nested/file2", "dir_dangling/file3"]:
+            self.assert_files_are_linked(
+                os.path.join(src_dir, rel), os.path.join(dest_dir, rel)
+            )
+
+    def test_dest_is_not_a_directory_ignored_ancestor_with_reincluded_entries(self):
+        """A non-directory ignored ancestor reports one error and skips children."""
+        src_dir = "/src"
+        dest_dir = "/dest"
+        self.create_files(f"""
+        {src_dir}/foo/sub1/keep1.txt:one
+        {src_dir}/foo/sub2/keep2.txt:two
+        {src_dir}/foo/sub3/keep3.txt:three
+        {src_dir}/ok.txt:ok
+        {dest_dir}/foo:blocking_file
+        """)
+        ignore_file = "/etc/ignore"
+        self.create_file(
+            ignore_file,
+            textwrap.dedent("""
+                foo/
+                !foo/sub1/keep1.txt
+                !foo/sub2/keep2.txt
+                !foo/sub3/
+            """),
+        )
+
+        actual = linkdirs.real_main(
+            argv=["linkdirs", f"--ignore_file={ignore_file}", src_dir, dest_dir]
+        )
+        self.assertEqual([f"{dest_dir}/foo is not a directory"], actual)
+        self.assert_files_are_linked(
+            os.path.join(src_dir, "ok.txt"), os.path.join(dest_dir, "ok.txt")
+        )
+        self.assertTrue(os.path.isfile(os.path.join(dest_dir, "foo")))
+
+        actual_force = linkdirs.real_main(
+            argv=[
+                "linkdirs",
+                "--force",
+                f"--ignore_file={ignore_file}",
+                src_dir,
+                dest_dir,
+            ]
+        )
+        self.assertEqual([], actual_force)
+        for rel in ["foo/sub1/keep1.txt", "foo/sub2/keep2.txt", "foo/sub3/keep3.txt"]:
+            self.assert_files_are_linked(
+                os.path.join(src_dir, rel), os.path.join(dest_dir, rel)
+            )
+
+    def test_two_source_dirs_file_vs_non_empty_dir_conflict(self):
+        """A file in source 1 conflicting with a non-empty dir in source 2 does not crash."""
+        src1 = "/src/one"
+        src2 = "/src/two"
+        dest_dir = "/dest"
+        self.create_files(f"""
+        {src1}/conflict:from_file
+        {src2}/conflict/nested/from_dir:from_dir
+        {src2}/other:other
+        """)
+
+        actual = linkdirs.real_main(argv=["linkdirs", src1, src2, dest_dir])
+        self.assertEqual([f"{dest_dir}/conflict is not a directory"], actual)
+        self.assert_files_are_linked(
+            os.path.join(src1, "conflict"), os.path.join(dest_dir, "conflict")
+        )
+        self.assert_files_are_linked(
+            os.path.join(src2, "other"), os.path.join(dest_dir, "other")
+        )
+
+        actual_force = linkdirs.real_main(
+            argv=["linkdirs", "--force", src1, src2, dest_dir]
+        )
+        self.assertEqual([], actual_force)
+        self.assert_files_are_linked(
+            os.path.join(src2, "conflict/nested/from_dir"),
+            os.path.join(dest_dir, "conflict/nested/from_dir"),
+        )
 
 
 class TestUsage(unittest.TestCase):

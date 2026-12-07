@@ -630,7 +630,7 @@ def ensure_dest_dir(
     dest_dir: Path,
     options: Options,
     results: LinkResults,
-) -> None:
+) -> bool:
     """Ensure dest_dir exists with the same permissions as source_dir.
 
     Args:
@@ -638,6 +638,10 @@ def ensure_dest_dir(
         dest_dir: the destination directory to create or update.
         options: options requested by the user.
         results: LinkResults to record expected files and errors into.
+
+    Returns:
+        True if dest_dir exists as a directory (or would be created in dryrun
+        mode), False if dest_dir is a non-directory and --force is not set.
 
     Raises:
         OSError: a filesystem operation failed.
@@ -648,27 +652,28 @@ def ensure_dest_dir(
     if dest_dir.is_dir():
         dest_mode = stat.S_IMODE(dest_dir.stat().st_mode)
         if dest_mode == source_mode:
-            return
+            return True
         if not options.dryrun:
             dest_dir.chmod(source_mode)
         else:
             mode = oct(source_mode).replace("o", "")
             print(f"chmod {mode} {shlex.quote(str(dest_dir))}")
-        return
+        return True
 
-    if dest_dir.exists():
+    if dest_dir.exists() or dest_dir.is_symlink():
         # Destination isn't a directory.
         if options.force:
             safe_unlink(unlink_me=dest_dir, dryrun=options.dryrun)
         else:
             results.errors.append(f"{dest_dir} is not a directory")
-            return
+            return False
 
     if options.dryrun:
         print(f"mkdir {shlex.quote(str(dest_dir))}")
     else:
         dest_dir.mkdir(mode=source_mode)
         dest_dir.chmod(source_mode)
+    return True
 
 
 def ensure_dest_ancestors(
@@ -677,9 +682,10 @@ def ensure_dest_ancestors(
     dest: Path,
     directory: Path,
     ensured_dirs: set[Path],
+    failed_dirs: set[Path],
     options: Options,
     results: LinkResults,
-) -> None:
+) -> bool:
     """Ensure all ancestor directories from source to directory exist in dest.
 
     Args:
@@ -687,8 +693,13 @@ def ensure_dest_ancestors(
         dest: the top-level destination directory.
         directory: the source directory whose ancestors must exist in dest.
         ensured_dirs: set of source directories already ensured in dest.
+        failed_dirs: set of source directories that could not be created in dest.
         options: options requested by the user.
         results: LinkResults to record expected files and errors into.
+
+    Returns:
+        True if directory and all its ancestors exist (or would be created in
+        dryrun mode), False if any ancestor could not be created.
 
     Raises:
         OSError: a filesystem operation failed.
@@ -696,17 +707,22 @@ def ensure_dest_ancestors(
     missing: list[Path] = []
     current = directory
     while current not in ensured_dirs:
+        if current in failed_dirs:
+            return False
         missing.append(current)
         current = current.parent
     for source_dir in reversed(missing):
         dest_dir = dest / source_dir.relative_to(source)
-        ensure_dest_dir(
+        if not ensure_dest_dir(
             source_dir=source_dir,
             dest_dir=dest_dir,
             options=options,
             results=results,
-        )
+        ):
+            failed_dirs.add(source_dir)
+            return False
         ensured_dirs.add(source_dir)
+    return True
 
 
 def link_dir(*, source: Path, dest: Path, options: Options) -> LinkResults:
@@ -726,6 +742,7 @@ def link_dir(*, source: Path, dest: Path, options: Options) -> LinkResults:
 
     results = LinkResults(expected_files=[], diffs=[], errors=[])
     ensured_dirs: set[Path] = {source}
+    failed_dirs: set[Path] = set()
     for directory_str, subdirs, files in os.walk(source):
         directory = Path(directory_str)
         # Remove ignored subdirs, keeping any that may contain re-included entries.
@@ -742,14 +759,16 @@ def link_dir(*, source: Path, dest: Path, options: Options) -> LinkResults:
         )
 
         for subdir in filtered_subdirs.included:
-            ensure_dest_ancestors(
+            if not ensure_dest_ancestors(
                 source=source,
                 dest=dest,
                 directory=directory / subdir,
                 ensured_dirs=ensured_dirs,
+                failed_dirs=failed_dirs,
                 options=options,
                 results=results,
-            )
+            ):
+                subdirs.remove(subdir)
 
         filtered_files = remove_ignored_files(
             root=source,
@@ -758,23 +777,26 @@ def link_dir(*, source: Path, dest: Path, options: Options) -> LinkResults:
             options=options,
         )
         if filtered_files:
-            ensure_dest_ancestors(
+            if ensure_dest_ancestors(
                 source=source,
                 dest=dest,
                 directory=directory,
                 ensured_dirs=ensured_dirs,
+                failed_dirs=failed_dirs,
                 options=options,
                 results=results,
-            )
-            results.extend(
-                link_files(
-                    source=source,
-                    dest=dest,
-                    directory=directory,
-                    files=filtered_files,
-                    options=options,
+            ):
+                results.extend(
+                    link_files(
+                        source=source,
+                        dest=dest,
+                        directory=directory,
+                        files=filtered_files,
+                        options=options,
+                    )
                 )
-            )
+            else:
+                subdirs[:] = []
 
     return results
 
