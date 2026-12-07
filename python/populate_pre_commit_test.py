@@ -791,9 +791,114 @@ class TestPopulatePreCommit(pyfakefs.fake_filesystem_unittest.TestCase):
             populate_pre_commit.main()
             mock_populate.assert_called_once_with(
                 extra_args={"hook1": "args"},
+                ignored_files=[],
                 script_file=mock.ANY,
                 snippets=mock.ANY,
             )
+
+    def test_args_init(self) -> None:
+        """Tests Args initialization with explicit and default values."""
+        default_args = populate_pre_commit.Args()
+        self.assertIsNone(default_args.ignored_filename)
+        self.assertEqual(default_args.extra_args, [])
+        self.assertEqual(default_args.ignored_files, [])
+
+        extra = ["hook=arg"]
+        ignored = [".gemini/jetski/plugins"]
+        explicit_args = populate_pre_commit.Args(
+            ignored_filename="config.yaml",
+            extra_args=extra,
+            ignored_files=ignored,
+        )
+        self.assertEqual(explicit_args.ignored_filename, "config.yaml")
+        self.assertEqual(explicit_args.extra_args, ["hook=arg"])
+        self.assertEqual(explicit_args.ignored_files, [".gemini/jetski/plugins"])
+        extra.append("other=arg")
+        ignored.append("vendor")
+        self.assertEqual(explicit_args.extra_args, ["hook=arg"])
+        self.assertEqual(explicit_args.ignored_files, [".gemini/jetski/plugins"])
+
+    def test_main_ignored_files_directory(self) -> None:
+        """Tests main filters out files in an ignored directory before snippet detection."""
+        with (
+            mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "populate_pre_commit.py",
+                    "--ignored-files=.gemini/jetski/plugins",
+                ],
+            ),
+            mock.patch.object(
+                populate_pre_commit,
+                "get_non_ignored_files",
+                return_value=frozenset[str](
+                    {
+                        ".gemini/jetski/plugins/plugin.py",
+                        ".gemini/jetski/plugins/sub/helper.py",
+                        "notes.md",
+                    }
+                ),
+            ),
+            mock.patch.object(
+                populate_pre_commit, "populate_pre_commit"
+            ) as mock_populate,
+        ):
+            populate_pre_commit.main()
+            mock_populate.assert_called_once_with(
+                extra_args={},
+                ignored_files=[".gemini/jetski/plugins"],
+                script_file=mock.ANY,
+                snippets=mock.ANY,
+            )
+            snippets = dict(
+                cast(list[tuple[str, bool]], mock_populate.call_args.kwargs["snippets"])
+            )
+            self.assertFalse(snippets["python.yaml"])
+            self.assertTrue(snippets["markdown.yaml"])
+
+    def test_main_ignored_files_glob_and_repeatable(self) -> None:
+        """Tests main with repeated --ignored-files flags including glob patterns."""
+        with (
+            mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "populate_pre_commit.py",
+                    "--ignored-files=.gemini/jetski/plugins/**/*.py",
+                    "--ignored-files",
+                    "vendor",
+                ],
+            ),
+            mock.patch.object(
+                populate_pre_commit,
+                "get_non_ignored_files",
+                return_value=frozenset[str](
+                    {
+                        ".gemini/jetski/plugins/plugin.py",
+                        ".gemini/jetski/plugins/sub/helper.py",
+                        ".gemini/jetski/plugins/notes.md",
+                        "vendor/main.go",
+                    }
+                ),
+            ),
+            mock.patch.object(
+                populate_pre_commit, "populate_pre_commit"
+            ) as mock_populate,
+        ):
+            populate_pre_commit.main()
+            mock_populate.assert_called_once_with(
+                extra_args={},
+                ignored_files=[".gemini/jetski/plugins/**/*.py", "vendor"],
+                script_file=mock.ANY,
+                snippets=mock.ANY,
+            )
+            snippets = dict(
+                cast(list[tuple[str, bool]], mock_populate.call_args.kwargs["snippets"])
+            )
+            self.assertFalse(snippets["python.yaml"])
+            self.assertFalse(snippets["golang.yaml"])
+            self.assertTrue(snippets["markdown.yaml"])
 
     def test_main_invalid_extra_arg(self) -> None:
         """Tests the main function with invalid --extra-arg format."""
@@ -841,6 +946,41 @@ class TestPopulatePreCommit(pyfakefs.fake_filesystem_unittest.TestCase):
         result = populate_pre_commit.build_shebang_args(extra_args)
         # Should be sorted by key
         self.assertEqual(result, '\\_--extra-arg\\_"a=1"\\_--extra-arg\\_"b=2"')
+
+    def test_build_shebang_args_with_ignored_files(self) -> None:
+        """Tests build_shebang_args with ignored_files patterns."""
+        result = populate_pre_commit.build_shebang_args(
+            {"hook1": "val1"},
+            ignored_files=[
+                ".gemini/jetski/plugins/**/*.py",
+                "my dir/file.txt",
+            ],
+        )
+        self.assertEqual(
+            result,
+            '\\_--extra-arg\\_"hook1=val1"'
+            + '\\_--ignored-files=".gemini/jetski/plugins/**/*.py"'
+            + '\\_--ignored-files="my\\_dir/file.txt"',
+        )
+
+    def test_shebang_generation_with_ignored_files(self) -> None:
+        """Tests that --ignored-files flags are preserved in the generated shebang."""
+        populate_pre_commit.populate_pre_commit(
+            extra_args={},
+            ignored_files=[".gemini/jetski/plugins", ".gemini/jetski/plugins/**/*.py"],
+            script_file="populate_pre_commit.py",
+            snippets=self.mock_snippets,
+        )
+
+        with open(".pre-commit-config.yaml", "r", encoding="utf-8") as f:
+            shebang = f.readline()
+
+        self.assertEqual(
+            shebang,
+            '#!/usr/bin/env -S "populate_pre_commit"'
+            + '\\_--ignored-files=".gemini/jetski/plugins"'
+            + '\\_--ignored-files=".gemini/jetski/plugins/**/*.py"\n',
+        )
 
     def test_apply_extra_args_hook_not_found(self) -> None:
         """Tests apply_extra_args when the hook ID is not found in the content."""
@@ -927,7 +1067,10 @@ class TestPopulatePreCommit(pyfakefs.fake_filesystem_unittest.TestCase):
         ):
             populate_pre_commit.main()
             mock_populate.assert_called_once_with(
-                extra_args={}, script_file=mock.ANY, snippets=mock.ANY
+                extra_args={},
+                ignored_files=[],
+                script_file=mock.ANY,
+                snippets=mock.ANY,
             )
 
     def test_build_shebang_args_empty_dict(self) -> None:
@@ -954,6 +1097,119 @@ class TestPopulatePreCommit(pyfakefs.fake_filesystem_unittest.TestCase):
             content = f.read()
         self.assertIn("# Top comment", content)
         self.assertIn("# Bottom comment", content)
+
+
+class TestFilterIgnoredFiles(unittest.TestCase):
+    """Tests for filter_ignored_files."""
+
+    def test_empty_patterns_returns_unchanged(self) -> None:
+        """Tests that empty ignored_patterns leaves the file set unchanged."""
+        files = frozenset[str]({"main.py", "README.md"})
+        self.assertEqual(populate_pre_commit.filter_ignored_files(files, []), files)
+
+    def test_ignore_directory(self) -> None:
+        """Tests ignoring all files within a directory."""
+        files = frozenset[str](
+            {
+                ".gemini/jetski/plugins/foo.py",
+                ".gemini/jetski/plugins/sub/bar.py",
+                ".gemini/jetski/plugins/README.md",
+                ".gemini/jetski/plugins_other/baz.py",
+                "other/.gemini/jetski/plugins/qux.py",
+                "main.py",
+            }
+        )
+        result = populate_pre_commit.filter_ignored_files(
+            files, [".gemini/jetski/plugins"]
+        )
+        self.assertEqual(
+            result,
+            frozenset[str](
+                {
+                    ".gemini/jetski/plugins_other/baz.py",
+                    "other/.gemini/jetski/plugins/qux.py",
+                    "main.py",
+                }
+            ),
+        )
+
+    def test_ignore_directory_trailing_slash(self) -> None:
+        """Tests ignoring a directory pattern with a trailing slash."""
+        files = frozenset[str](
+            {
+                ".gemini/jetski/plugins/foo.py",
+                ".gemini/jetski/plugins/sub/bar.py",
+                "main.py",
+            }
+        )
+        result = populate_pre_commit.filter_ignored_files(
+            files, [".gemini/jetski/plugins/"]
+        )
+        self.assertEqual(result, frozenset[str]({"main.py"}))
+
+    def test_ignore_globstar_pattern(self) -> None:
+        """Tests ignoring matching files recursively with a globstar pattern."""
+        files = frozenset[str](
+            {
+                ".gemini/jetski/plugins/foo.py",
+                ".gemini/jetski/plugins/sub/bar.py",
+                ".gemini/jetski/plugins/sub/deep/baz.py",
+                ".gemini/jetski/plugins/README.md",
+                ".gemini/jetski/other.py",
+                "main.py",
+            }
+        )
+        result = populate_pre_commit.filter_ignored_files(
+            files, [".gemini/jetski/plugins/**/*.py"]
+        )
+        self.assertEqual(
+            result,
+            frozenset[str](
+                {
+                    ".gemini/jetski/plugins/README.md",
+                    ".gemini/jetski/other.py",
+                    "main.py",
+                }
+            ),
+        )
+
+    def test_multiple_patterns(self) -> None:
+        """Tests filtering with multiple patterns."""
+        files = frozenset[str](
+            {
+                ".gemini/jetski/plugins/foo.py",
+                ".gemini/jetski/plugins/README.md",
+                "vendor/pkg/main.go",
+                "src/app.py",
+            }
+        )
+        result = populate_pre_commit.filter_ignored_files(
+            files, [".gemini/jetski/plugins/**/*.py", "vendor"]
+        )
+        self.assertEqual(
+            result,
+            frozenset[str]({".gemini/jetski/plugins/README.md", "src/app.py"}),
+        )
+
+    def test_negation_pattern(self) -> None:
+        """Tests that a later negated pattern re-includes a matching file."""
+        files = frozenset[str](
+            {
+                ".gemini/jetski/plugins/ignore.py",
+                ".gemini/jetski/plugins/keep.py",
+            }
+        )
+        result = populate_pre_commit.filter_ignored_files(
+            files,
+            [".gemini/jetski/plugins", "!.gemini/jetski/plugins/keep.py"],
+        )
+        self.assertEqual(result, frozenset[str]({".gemini/jetski/plugins/keep.py"}))
+
+    def test_basename_wildcard(self) -> None:
+        """Tests an unanchored wildcard pattern matches at any depth."""
+        files = frozenset[str]({"data.json", "nested/config.json", "main.py"})
+        result = populate_pre_commit.filter_ignored_files(files, ["*.json"])
+        self.assertEqual(result, frozenset[str]({"main.py"}))
 
 
 class TestGetNonIgnoredFiles(pyfakefs.fake_filesystem_unittest.TestCase):

@@ -7,6 +7,7 @@ markers to identify and update managed sections in .pre-commit-config.yaml.
 """
 
 import argparse
+import collections.abc
 import functools
 import io
 import os
@@ -65,21 +66,26 @@ class Args(argparse.Namespace):
 
     ignored_filename: str | None
     extra_args: list[str]
+    ignored_files: list[str]
 
     def __init__(
         self,
         ignored_filename: str | None = None,
         extra_args: list[str] | None = None,
+        ignored_files: list[str] | None = None,
     ) -> None:
         """Initializes the arguments.
 
         Args:
             ignored_filename: An optional filename that is ignored.
             extra_args: Extra arguments for a hook, in the format 'hook_id=args'.
+            ignored_files: Gitignore-style patterns of files or directories to
+                ignore when checking which snippets to include.
         """
         super().__init__()
         self.ignored_filename = ignored_filename
         self.extra_args = list(extra_args) if extra_args is not None else []
+        self.ignored_files = list(ignored_files) if ignored_files is not None else []
 
 
 def escape_for_env_s(text: str) -> str:
@@ -98,20 +104,27 @@ def escape_for_env_s(text: str) -> str:
     return text.replace("\\", "\\\\").replace(" ", r"\_").replace('"', r"\"")
 
 
-def build_shebang_args(extra_args: dict[str, str]) -> str:
+def build_shebang_args(
+    extra_args: dict[str, str],
+    ignored_files: collections.abc.Sequence[str] = (),
+) -> str:
     """Builds the argument string for the shebang.
 
     Args:
         extra_args: The dictionary of extra arguments.
+        ignored_files: Gitignore-style patterns of files or directories to ignore.
 
     Returns:
-        The string of extra arguments formatted for the shebang.
+        The string of arguments formatted for the shebang.
     """
     args_str = ""
     for cmd, args in sorted(extra_args.items()):
         escaped_cmd = escape_for_env_s(cmd)
         escaped_args = escape_for_env_s(args)
         args_str += f'\\_--extra-arg\\_"{escaped_cmd}={escaped_args}"'
+    for pattern in ignored_files:
+        escaped_pattern = escape_for_env_s(pattern)
+        args_str += f'\\_--ignored-files="{escaped_pattern}"'
     return args_str
 
 
@@ -209,6 +222,25 @@ def get_non_ignored_files() -> frozenset[str]:
                 all_files.add(rel_file)
 
     return frozenset(all_files)
+
+
+def filter_ignored_files(
+    files: frozenset[str], ignored_patterns: collections.abc.Sequence[str]
+) -> frozenset[str]:
+    """Filters out files matching any of the given gitignore-style patterns.
+
+    Args:
+        files: A set of relative POSIX file paths.
+        ignored_patterns: Gitignore-style patterns of files or directories to
+            ignore.
+
+    Returns:
+        A frozenset of file paths that do not match the ignored patterns.
+    """
+    if not ignored_patterns:
+        return files
+    spec = pathspec.GitIgnoreSpec.from_lines(ignored_patterns)
+    return frozenset(f for f in files if not spec.match_file(f))
 
 
 @functools.cache
@@ -392,6 +424,7 @@ def populate_pre_commit(
     extra_args: dict[str, str],
     script_file: str,
     snippets: list[tuple[str, bool]],
+    ignored_files: collections.abc.Sequence[str] = (),
     fixed_header: str = FIXED_HEADER,
 ) -> None:
     """Updates .pre-commit-config.yaml with detected snippets.
@@ -400,6 +433,7 @@ def populate_pre_commit(
         extra_args: A dictionary mapping hook IDs to extra arguments.
         script_file: The path to the script calling this function (used for shebang).
         snippets: A list of snippets and whether they should be included.
+        ignored_files: Gitignore-style patterns of files or directories to ignore.
         fixed_header: The fixed header block to insert before the repos: block.
 
     Raises:
@@ -489,7 +523,7 @@ def populate_pre_commit(
     )
 
     # 6. Write back to file with shebang.
-    shebang_args = build_shebang_args(extra_args)
+    shebang_args = build_shebang_args(extra_args, ignored_files)
     # Remove ".py" because the wrapper is named populate_pre_commit but the program is
     # invoked as populate_pre_commit.py, which 1) isn't in $PATH and 2) needs to be
     # invoked by the wrapper.
@@ -524,6 +558,16 @@ def main() -> None:
         action="append",
         help="Extra arguments for a hook, in the format 'hook_id=args'.",
     )
+    parser.add_argument(
+        "--ignored-files",
+        dest="ignored_files",
+        action="append",
+        metavar="PATTERN",
+        help=(
+            "Gitignore-style pattern of files or directories to ignore when "
+            "checking which snippets to include (can be repeated)."
+        ),
+    )
     args = parser.parse_args(namespace=Args())
 
     command_to_extra_args: dict[str, str] = {}
@@ -538,7 +582,7 @@ def main() -> None:
     git_root = get_git_root.get_git_root()
     os.chdir(git_root)
 
-    all_files = get_non_ignored_files()
+    all_files = filter_ignored_files(get_non_ignored_files(), args.ignored_files)
     # Define snippets and their detection logic in the desired output order.
     snippets: list[tuple[str, bool]] = [
         # keep-sorted start
@@ -560,7 +604,10 @@ def main() -> None:
     ]
 
     populate_pre_commit(
-        extra_args=command_to_extra_args, script_file=__file__, snippets=snippets
+        extra_args=command_to_extra_args,
+        ignored_files=args.ignored_files,
+        script_file=__file__,
+        snippets=snippets,
     )
 
 
