@@ -1,0 +1,35 @@
+#!/bin/bash
+
+set -e -f -u -o pipefail
+
+main() {
+  # keep-sorted start
+  # Linting and formatting.
+  go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+  # Check code coverage.
+  go get -tool github.com/tobinjt/golang-coverage-check@latest
+  # Dead code detection.
+  go get -tool golang.org/x/tools/cmd/deadcode@latest
+  # Auto-import packages.
+  go get -tool golang.org/x/tools/cmd/goimports@latest
+  # Check for vulnerabilities.
+  go get -tool golang.org/x/vuln/cmd/govulncheck@latest
+  # keep-sorted end
+
+  if [[ ! -f ".golangci.yml" ]]; then
+    cat > ".golangci.yml" <<END_OF_CONFIG
+version: "2"
+
+# TODO: enable when ready to fix the inevitable warnings.
+# linters:
+#   enable:
+#     - gocritic
+#     - revive
+
+formatters:
+  enable:
+    - goimports
+END_OF_CONFIG
+  fi
+}
+main "$@"

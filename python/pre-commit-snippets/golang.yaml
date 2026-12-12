@@ -1,21 +1,56 @@
-- repo: https://github.com/dnephin/pre-commit-golang
-  rev: v0.5.1
-  hooks:
-  - id: go-build
-    priority: linter
-  - id: go-imports
-    priority: formatter
-  - id: go-unit-tests
-    priority: tests
-  - id: go-vet
-    priority: linter
-- repo: https://github.com/golangci/golangci-lint
-  rev: v2.15.0
-  hooks:
-    - id: golangci-lint
-      priority: linter
 - repo: https://github.com/tobinjt/golang-coverage-check
   rev: v1.0
   hooks:
     - id: golang-coverage-check
       priority: coverage
+- repo: local
+  hooks:
+  - id: deadcode
+    name: deadcode
+    priority: linter
+    entry: go tool deadcode -test ./...
+    language: system
+    types: [go]
+    pass_filenames: false
+
+  - id: go-mod-tidy
+    name: go-mod-tidy
+    priority: formatter
+    entry: go mod tidy
+    language: system
+    files: (^|/)go\.(mod|sum)$
+    pass_filenames: false
+
+  - id: golangci-lint-config-verify
+    name: golangci-lint-config-verify
+    priority: linter
+    entry: go tool golangci-lint config verify
+    language: system
+    files: ^\.golangci\.(yml|yaml|toml|json)$
+    pass_filenames: false
+
+  # This runs both linters and formatters.
+  - id: golangci-lint
+    name: golangci-lint
+    priority: linter
+    entry: go tool golangci-lint run --fix
+    language: system
+    types: [go]
+    pass_filenames: false
+
+  - id: go-vet
+    name: go-vet
+    priority: linter
+    entry: go vet ./...
+    language: system
+    types: [go]
+    pass_filenames: false
+
+  - id: govulncheck
+    name: govulncheck
+    priority: linter
+    entry: go tool govulncheck ./...
+    language: system
+    types: [go]
+    pass_filenames: false
+    stages: [pre-push]

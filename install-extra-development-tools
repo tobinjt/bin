@@ -21,27 +21,6 @@ fi
 cd "${HOME}/src/bin"
 setup-venv
 
-# If you run 'go get' from a directory containing go source code it will change
-# go.{mod,sum} in that directory, so change to a temporary directory.
-cd "${TMPDIR:-/tmp}"
-if type go >& /dev/null && [[ -d "${GOPATH}" ]]; then
-  # Clean up binaries so that GoInstallBinaries will install updated binaries.
-  bindir="${GOPATH}/bin"
-  if [[ -d "${bindir}" ]]; then
-    printf "Clearing out binaries from %s\\n" "${bindir}"
-    find "${bindir}" -type f -delete
-  fi
-
-  # keep-sorted start
-  # Check code coverage.
-  go install github.com/tobinjt/golang-coverage-check@latest
-  # Dead code detection.
-  go install golang.org/x/tools/cmd/deadcode@latest
-  # Auto-import packages.
-  go install golang.org/x/tools/cmd/goimports@master
-  # keep-sorted end
-fi
-
 if [[ -d "${HOME}/.cargo/bin" ]]; then
   if ! type rustup >& /dev/null; then
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
