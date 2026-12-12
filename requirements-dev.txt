@@ -4,7 +4,7 @@ coverage==7.18.0
     # via pytest-cov
 iniconfig==2.3.1
     # via pytest
-jedi==0.20.1
+jedi==0.20.2
     # via pudb
 markdown-it-py==4.3.0
     # via
@@ -43,7 +43,7 @@ packaging==26.4
     # via
     #   pudb
     #   pytest
-parso==0.8.7
+parso==0.8.8
     # via jedi
 pathspec==1.1.1
     # via -r requirements-dev.in
