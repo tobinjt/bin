@@ -4,6 +4,11 @@
 This script detects the types of files in the current repository and includes
 corresponding pre-commit hooks from a central snippets directory. It uses
 markers to identify and update managed sections in .pre-commit-config.yaml.
+
+The generated .pre-commit-config.yaml is marked executable (0755) and begins
+with a #!/usr/bin/env -S shebang that records all --extra-arg and
+--ignored-files flags, allowing the config to be regenerated with the same
+options by running ./.pre-commit-config.yaml directly.
 """
 
 import argparse
@@ -538,14 +543,50 @@ def populate_pre_commit(
     print(f"Updated {CONFIG_FILE} with {len(to_include)} snippets.")
 
 
-def main() -> None:
-    """Parses arguments and populates the pre-commit config.
+def create_argument_parser() -> argparse.ArgumentParser:
+    """Creates and configures the command-line argument parser.
 
-    Raises:
-        ValueError: If an extra argument is not formatted as 'hook_id=args'.
+    Returns:
+        Configured argparse.ArgumentParser instance.
     """
     parser = argparse.ArgumentParser(
-        description="Populate .pre-commit-config.yaml with managed snippets."
+        description="Populate .pre-commit-config.yaml with managed snippets.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=textwrap.dedent("""\
+            Examples:
+              Pass a single extra flag to a hook:
+                populate_pre_commit --extra-arg 'black=--line-length=100'
+
+              Pass multiple extra flags to the same hook (space-separated in one value):
+                populate_pre_commit --extra-arg 'ruff=--select=E,F --line-length=100'
+
+              Pass extra flags to multiple different hooks:
+                populate_pre_commit \\
+                  --extra-arg 'black=--line-length=100' \\
+                  --extra-arg 'shellcheck=-e SC2034 -e SC2086'
+
+              Ignore files or directories when detecting which snippets to include:
+                populate_pre_commit \\
+                  --ignored-files 'vendor/' \\
+                  --ignored-files 'docs/**/*.py'
+
+            Shebang:
+              .pre-commit-config.yaml is written as an executable file (0755) with a
+              #!/usr/bin/env -S shebang that records all --extra-arg and --ignored-files
+              flags (with spaces escaped as \\_ for env -S), for example:
+                #!/usr/bin/env -S "populate_pre_commit"\\_--extra-arg\\_"pytest=-v\\_-x"
+
+              Run ./.pre-commit-config.yaml directly to regenerate the file with the same
+              options (the OS passes the filename as ignored_filename, which is ignored).
+              Re-running populate_pre_commit replaces the shebang with the new flags; to
+              tweak flags in place, you can edit the shebang line (using \\_ for spaces)
+              and run ./.pre-commit-config.yaml.
+
+            Note:
+              Repeating --extra-arg for the same hook overwrites earlier values; pass
+              all flags for a hook in one quoted value. Extra arguments are split on
+              whitespace, so individual flag values cannot contain spaces.
+        """),
     )
     parser.add_argument(
         "ignored_filename",
@@ -556,7 +597,13 @@ def main() -> None:
         "--extra-arg",
         dest="extra_args",
         action="append",
-        help="Extra arguments for a hook, in the format 'hook_id=args'.",
+        metavar="HOOK_ID=ARGS",
+        help=(
+            "Extra whitespace-separated arguments to append to a hook, in the "
+            "format 'hook_id=args'. Pass multiple flags for the same hook in "
+            "one quoted value (repeating for the same hook overwrites earlier "
+            "values); repeat --extra-arg for different hooks."
+        ),
     )
     parser.add_argument(
         "--ignored-files",
@@ -568,6 +615,16 @@ def main() -> None:
             "checking which snippets to include (can be repeated)."
         ),
     )
+    return parser
+
+
+def main() -> None:
+    """Parses arguments and populates the pre-commit config.
+
+    Raises:
+        ValueError: If an extra argument is not formatted as 'hook_id=args'.
+    """
+    parser = create_argument_parser()
     args = parser.parse_args(namespace=Args())
 
     command_to_extra_args: dict[str, str] = {}

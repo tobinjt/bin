@@ -818,6 +818,23 @@ class TestPopulatePreCommit(pyfakefs.fake_filesystem_unittest.TestCase):
         self.assertEqual(explicit_args.extra_args, ["hook=arg"])
         self.assertEqual(explicit_args.ignored_files, [".gemini/jetski/plugins"])
 
+    def test_help_includes_examples(self) -> None:
+        """Tests that the CLI help output includes usage examples and notes."""
+        help_text = populate_pre_commit.create_argument_parser().format_help()
+        self.assertIn("HOOK_ID=ARGS", help_text)
+        self.assertIn("Examples:", help_text)
+        self.assertIn(
+            "populate_pre_commit --extra-arg 'ruff=--select=E,F --line-length=100'",
+            help_text,
+        )
+        self.assertIn("Shebang:", help_text)
+        self.assertIn(
+            '#!/usr/bin/env -S "populate_pre_commit"\\_--extra-arg\\_"pytest=-v\\_-x"',
+            help_text,
+        )
+        self.assertIn("overwrites earlier values", help_text)
+        self.assertIn("--ignored-files", help_text)
+
     def test_main_ignored_files_directory(self) -> None:
         """Tests main filters out files in an ignored directory before snippet detection."""
         with (
