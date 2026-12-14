@@ -684,6 +684,181 @@ class TestWorkflowUtils(fake_filesystem_unittest.TestCase):
             # git rm was only called for python_pre-commit.yml, NOT dependabot_validation.yml
             mock_run.assert_called_once_with(["git", "rm", python_dest], check=True)
 
+    def test_is_generated_workflow_matches(self) -> None:
+        """Tests that is_generated_workflow matches valid shebang formats."""
+        script_file = "/fake/path/make_github_workflows.py"
+        matching_contents = [
+            '#!/usr/bin/env -S "make_github_workflows.py"\nname: CI\n',
+            '#!/usr/bin/env -S "make_github_workflows.py"\\_--extra-arg\\_"cargo\\_test=--foo"\n',
+            "#!/usr/bin/env make_github_workflows.py\nname: CI\n",
+            "#!/usr/bin/env -S make_github_workflows.py\nname: CI\n",
+            '#!/usr/bin/env -S "make_github_workflows.py"\r\nname: CI\r\n',
+        ]
+        for idx, contents in enumerate(matching_contents):
+            workflow_path = pathlib.Path(f".github/workflows/match_{idx}.yml")
+            self.create_file(str(workflow_path), contents=contents)
+            self.assertTrue(
+                make_github_workflows.is_generated_workflow(workflow_path, script_file),
+                msg=f"Expected match for: {contents!r}",
+            )
+
+        spaced_script = "/fake/path/my script.py"
+        spaced_path = pathlib.Path(".github/workflows/spaced.yml")
+        self.create_file(
+            str(spaced_path),
+            contents='#!/usr/bin/env -S "my\\_script.py"\nname: CI\n',
+        )
+        self.assertTrue(
+            make_github_workflows.is_generated_workflow(spaced_path, spaced_script)
+        )
+
+    def test_is_generated_workflow_non_matches(self) -> None:
+        """Tests that is_generated_workflow rejects non-matching files."""
+        script_file = "/fake/path/make_github_workflows.py"
+        non_matching_contents = [
+            "name: Custom CI\n",
+            '#!/usr/bin/env -S "other_script.py"\n',
+            '#!/usr/bin/env -S "make_github_workflows.py.bak"\n',
+            "#!/usr/bin/env make_github_workflows.py.bak\n",
+            '#!/usr/bin/env -S "other.py"\\_--extra-arg\\_"make_github_workflows.py=1"\n',
+            '# #!/usr/bin/env -S "make_github_workflows.py"\n',
+            "",
+        ]
+        for idx, contents in enumerate(non_matching_contents):
+            workflow_path = pathlib.Path(f".github/workflows/nomatch_{idx}.yml")
+            self.create_file(str(workflow_path), contents=contents)
+            self.assertFalse(
+                make_github_workflows.is_generated_workflow(workflow_path, script_file),
+                msg=f"Expected no match for: {contents!r}",
+            )
+
+    def test_is_generated_workflow_read_errors(self) -> None:
+        """Tests that is_generated_workflow returns False on read/decode errors."""
+        script_file = "/fake/path/make_github_workflows.py"
+        workflow_path = pathlib.Path(".github/workflows/error.yml")
+        self.create_file(str(workflow_path), contents="name: CI\n")
+
+        with mock.patch.object(pathlib.Path, "open", side_effect=OSError("Read error")):
+            self.assertFalse(
+                make_github_workflows.is_generated_workflow(workflow_path, script_file)
+            )
+
+        binary_path = pathlib.Path(".github/workflows/binary.yml")
+        binary_path.parent.mkdir(parents=True, exist_ok=True)
+        binary_path.write_bytes(b"\xff\xfe\x00\x00")
+        self.assertFalse(
+            make_github_workflows.is_generated_workflow(binary_path, script_file)
+        )
+
+    def test_find_generated_workflows_no_dir(self) -> None:
+        """Tests find_generated_workflows when .github/workflows does not exist."""
+        self.assertEqual(
+            make_github_workflows.find_generated_workflows(
+                "/fake/path/make_github_workflows.py"
+            ),
+            set(),
+        )
+
+    def test_find_generated_workflows(self) -> None:
+        """Tests find_generated_workflows filters by suffix, file type, and shebang."""
+        script_file = "/fake/path/make_github_workflows.py"
+        self.create_file(
+            ".github/workflows/retired.yml",
+            contents='#!/usr/bin/env -S "make_github_workflows.py"\nname: Retired\n',
+        )
+        self.create_file(
+            ".github/workflows/retired_yaml.yaml",
+            contents='#!/usr/bin/env -S "make_github_workflows.py"\\_--extra-arg\\_"a=b"\n',
+        )
+        self.create_file(
+            ".github/workflows/custom.yml",
+            contents="name: Custom Workflow\n",
+        )
+        self.create_file(
+            ".github/workflows/notes.txt",
+            contents='#!/usr/bin/env -S "make_github_workflows.py"\n',
+        )
+        pathlib.Path(".github/workflows/subdir.yml").mkdir(parents=True, exist_ok=True)
+
+        self.assertEqual(
+            make_github_workflows.find_generated_workflows(script_file),
+            {
+                ".github/workflows/retired.yml",
+                ".github/workflows/retired_yaml.yaml",
+            },
+        )
+
+    def test_main_removes_retired_generated_workflow_and_keeps_custom(self) -> None:
+        """Tests that main removes retired generated workflows but keeps custom ones."""
+        script_file = make_github_workflows.__file__
+        script_dir = str(pathlib.Path(script_file).parent)
+        self.create_file(
+            str(pathlib.Path(script_dir) / "workflows" / "dependabot.yml"),
+            contents="version: 2\nupdates: []",
+        )
+        self.create_file(
+            str(pathlib.Path(script_dir) / "workflows" / "dependabot_validation.yml"),
+            contents="VALIDATION_CONTENT",
+        )
+        self.create_file(
+            str(pathlib.Path(script_dir) / "workflows" / "golang_pre-commit.yml"),
+            contents="GOLANG_CONTENT",
+        )
+        self.create_file(
+            str(pathlib.Path(script_dir) / "zizmor.yaml"),
+            contents="ZIZMOR_CONTENT",
+        )
+        self.create_file(
+            str(pathlib.Path(script_dir) / "workflows" / "actionlint.yaml"),
+            contents="ACTIONLINT_CONTENT",
+        )
+
+        # Activate Go language
+        self.create_file("go.mod")
+
+        # Needed generated workflow: should NOT be removed
+        self.create_file(
+            ".github/workflows/golang_pre-commit.yml",
+            contents='#!/usr/bin/env -S "make_github_workflows.py"\nGOLANG\n',
+        )
+        # Retired workflow no longer in LANGUAGE_CONFIGS: SHOULD be removed
+        retired_workflow = ".github/workflows/retired_security_audit.yml"
+        self.create_file(
+            retired_workflow,
+            contents='#!/usr/bin/env -S "make_github_workflows.py"\\_--extra-arg\\_"a=b"\n',
+        )
+        # Known unneeded workflow with shebang: SHOULD be removed once (deduplicated)
+        unneeded_known = ".github/workflows/rust_pull_request.yml"
+        self.create_file(
+            unneeded_known,
+            contents='#!/usr/bin/env -S "make_github_workflows.py"\nRUST\n',
+        )
+        # Hand-written custom workflow: should NOT be removed
+        self.create_file(
+            ".github/workflows/custom_release.yml",
+            contents="name: Custom Release\n",
+        )
+
+        with (
+            mock.patch.object(
+                get_git_root,
+                "get_git_root",
+                return_value=".",
+            ),
+            mock.patch.object(
+                make_github_workflows.argparse.ArgumentParser,
+                "parse_args",
+                return_value=make_github_workflows.Args(),
+            ),
+            mock.patch.object(make_github_workflows, "write_workflow"),
+            mock.patch.object(make_github_workflows.subprocess, "run") as mock_run,
+        ):
+            make_github_workflows.main()
+
+            self.assertEqual(mock_run.call_count, 2)
+            mock_run.assert_any_call(["git", "rm", retired_workflow], check=True)
+            mock_run.assert_any_call(["git", "rm", unneeded_known], check=True)
+
 
 if __name__ == "__main__":
     unittest.main()
