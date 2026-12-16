@@ -45,7 +45,7 @@ jobs:
       - name: Verify go.mod and go.sum are tidy
         run: go mod tidy
       - name: Commit go mod tidy changes
-        uses: stefanzweifel/git-auto-commit-action@v7.2.1
+        uses: stefanzweifel/git-auto-commit-action@v7.3.1
         with:
           commit_message: "fix: automatic fixes by go mod tidy"
           file_pattern: '*.go'
@@ -56,7 +56,7 @@ jobs:
       - name: Run golangci-lint (also checks formatting)
         run: go tool golangci-lint run --fix ./...
       - name: Commit golangci-lint changes
-        uses: stefanzweifel/git-auto-commit-action@v7.2.1
+        uses: stefanzweifel/git-auto-commit-action@v7.3.1
         with:
           commit_message: "fix: automatic fixes by golangci-lint"
           file_pattern: '*.go'
@@ -74,7 +74,7 @@ jobs:
         run: go test -v -parallel=8 -race -coverprofile=coverage.out ./...
 
       - name: Commit other changes
-        uses: stefanzweifel/git-auto-commit-action@v7.2.1
+        uses: stefanzweifel/git-auto-commit-action@v7.3.1
         with:
           commit_message: "fix: automatic fixes by other tools"
           file_pattern: '*.go'
