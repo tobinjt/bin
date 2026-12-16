@@ -20,8 +20,8 @@ permissions:
 jobs:
   pre-commit-checks:
     name: |
-      Runs `cargo build`, `cargo check`, `cargo clippy`, `cargo fmt`,
-      `cargo llvm-cov test`, and `cargo test`,
+      Runs `cargo audit`, `cargo build`, `cargo check`, `cargo clippy`,
+      `cargo fmt`, `cargo llvm-cov test`, and `cargo test`.
       Commits any changes made by `cargo fmt`.
     runs-on: ubuntu-latest
     permissions:
@@ -40,10 +40,14 @@ jobs:
 
       - name: Install Rust toolchain
         run: rustup toolchain install --component clippy
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
 
       # keep-sorted start block=true
+      - name: Run cargo audit
+        run: cargo audit
       - name: Run cargo build
         run: cargo build --all-features
       - name: Run cargo check

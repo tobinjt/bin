@@ -102,9 +102,6 @@ LANGUAGE_CONFIGS = [
             Workflow(
                 "rust_pull_request.yml", ".github/workflows/rust_pull_request.yml"
             ),
-            Workflow(
-                "rust_security_audit.yml", ".github/workflows/rust_security_audit.yml"
-            ),
         ],
     ),
     LanguageConfig(

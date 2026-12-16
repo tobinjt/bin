@@ -267,10 +267,6 @@ class TestWorkflowUtils(fake_filesystem_unittest.TestCase):
             contents="run: cargo llvm-cov test",
         )
         self.create_file(
-            str(pathlib.Path(script_dir) / "workflows" / "rust_security_audit.yml"),
-            contents="RUST_AUDIT_CONTENT",
-        )
-        self.create_file(
             str(pathlib.Path(script_dir) / "zizmor.yaml"),
             contents="ZIZMOR_CONTENT",
         )
@@ -473,13 +469,6 @@ class TestWorkflowUtils(fake_filesystem_unittest.TestCase):
             make_github_workflows.Workflow(
                 "rust_pull_request.yml",
                 ".github/workflows/rust_pull_request.yml",
-            ),
-            workflows,
-        )
-        self.assertIn(
-            make_github_workflows.Workflow(
-                "rust_security_audit.yml",
-                ".github/workflows/rust_security_audit.yml",
             ),
             workflows,
         )
