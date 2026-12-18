@@ -6,7 +6,7 @@ iniconfig==2.3.1
     # via pytest
 jedi==0.20.2
     # via pudb
-markdown-it-py==4.3.0
+markdown-it-py==4.4.0
     # via
     #   -r requirements-dev.in
     #   mdformat
@@ -30,7 +30,7 @@ mdformat-gfm==1.0.0
     # via mdformat-myst
 mdformat-myst==0.3.0
     # via -r requirements-dev.in
-mdit-py-plugins==0.7.0
+mdit-py-plugins==0.8.0
     # via
     #   -r requirements-dev.in
     #   mdformat-footnote
@@ -71,7 +71,7 @@ pytest-flakefinder==1.1.0
     # via -r requirements-dev.in
 pytest-timeout==2.4.0
     # via -r requirements-dev.in
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via -r requirements-dev.in
 ruamel-yaml==0.19.1
     # via
@@ -82,15 +82,15 @@ taplo==0.9.3
     # via mdformat-config
 toml==0.10.2
     # via mdformat-front-matters
-types-pyyaml==6.0.12.20261206
+types-pyyaml==6.0.12.20261217
     # via -r requirements-dev.in
 typing-extensions==4.16.0
     # via pudb
-urwid==5.2.1
+urwid==5.4.0
     # via
     #   pudb
     #   urwid-readline
-urwid-readline==0.15.1
+urwid-readline==0.17.0
     # via pudb
 wcwidth==0.9.6
     # via
