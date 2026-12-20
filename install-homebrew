@@ -30,6 +30,13 @@ php_config_dirs() {
   set -f
 }
 
+font_install() {
+  local package_name="$1" filename="$2"
+  if [[ ! -f "${HOME}/Library/Fonts/${filename}" ]]; then
+    brew install "${package_name}"
+  fi
+}
+
 main() {
   local url_base="https://raw.githubusercontent.com/Homebrew/install/HEAD"
   local install_url="${url_base}/install.sh"
@@ -166,9 +173,14 @@ CONFIG
   done
 
   # Font used by wezterm.
-  if [[ ! -f "${HOME}/Library/Fonts/InconsolataNerdFont-Bold.ttf" ]]; then
-    brew install font-inconsolata-nerd-font
-  fi
+  # keep-sorted start
+  font_install font-atkinson-hyperlegible-mono \
+    AtkinsonHyperlegibleMono[wght].ttf
+  font_install font-cascadia-code CascadiaCode.ttf
+  font_install font-inconsolata-nerd-font InconsolataNerdFont-Bold.ttf
+  font_install font-iosevka Iosevka.ttc
+  font_install font-ioskeley-mono IoskeleyMono-Black.ttf
+  # keep-sorted end
 
   # Apps.
   # keep-sorted start
