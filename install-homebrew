@@ -165,15 +165,14 @@ xdebug.mode = coverage
 CONFIG
   done
 
-  # Apps.
-  if [[ ! -d "${HOME}/Library/PreferencePanes/Witch.prefPane" ]]; then
-    brew install --cask witch
-  fi
   # Font used by wezterm.
   if [[ ! -f "${HOME}/Library/Fonts/InconsolataNerdFont-Bold.ttf" ]]; then
     brew install font-inconsolata-nerd-font
   fi
+
+  # Apps.
   # keep-sorted start
+  cask_install "/Applications/AltTab.app" alt-tab
   cask_install "/Applications/Moom.app" moom
   cask_install "/Applications/Time Out.app" time-out
   cask_install "/Applications/WezTerm.app" wezterm
