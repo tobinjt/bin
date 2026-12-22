@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# Wrap `go tool command` as `command`, so that invoking `golangcilint` etc.
+# finds the binary installed in the repository.
+
+set -e -f -u -o pipefail
+
+main() {
+  go tool "$(basename "$0")" "$@"
+}
+
+main "$@"
