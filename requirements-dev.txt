@@ -55,7 +55,7 @@ pudb==2026.1
     # via -r requirements-dev.in
 pyfakefs==6.3.2
     # via -r requirements-dev.in
-pygments==2.21.0
+pygments==2.21.1
     # via
     #   pudb
     #   pytest
@@ -82,7 +82,7 @@ taplo==0.9.3
     # via mdformat-config
 toml==0.10.2
     # via mdformat-front-matters
-types-pyyaml==6.0.12.20261217
+types-pyyaml==6.0.12.20261223
     # via -r requirements-dev.in
 typing-extensions==4.16.0
     # via pudb
