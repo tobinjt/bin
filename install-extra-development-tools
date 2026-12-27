@@ -70,13 +70,3 @@ if [[ -d "${HOME}/.cargo/bin" ]]; then
   cargo binstall --locked --no-confirm path-parents
   cargo binstall --locked --no-confirm wrap-command
 fi
-
-if [[ -d "${HOME}/tmp/bin/node_modules" ]]; then
-  # Update existing packages first.
-  npm update -g
-  # Lint for CSS.
-  npm install -g csslint
-  # Google Apps Script.  https://github.com/google/clasp
-  npm install -g @google/clasp
-  npm install -g typescript
-fi
