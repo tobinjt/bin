@@ -1,3 +1,2 @@
 # This is intentionally a subset of requirements-dev.in.
-PyYAML
 pathspec
