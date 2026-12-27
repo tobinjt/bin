@@ -1,6 +1,6 @@
 colorama==0.4.6 ; sys_platform == 'win32'
     # via pytest
-coverage==7.18.0
+coverage==7.18.1
     # via pytest-cov
 iniconfig==2.3.1
     # via pytest
@@ -82,7 +82,7 @@ taplo==0.9.3
     # via mdformat-config
 toml==0.10.2
     # via mdformat-front-matters
-types-pyyaml==6.0.12.20261223
+types-pyyaml==6.0.12.20261226
     # via -r requirements-dev.in
 typing-extensions==4.16.0
     # via pudb
