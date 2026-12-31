@@ -82,7 +82,7 @@ taplo==0.9.3
     # via mdformat-config
 toml==0.10.2
     # via mdformat-front-matters
-types-pyyaml==6.0.12.20261226
+types-pyyaml==6.0.12.20261230
     # via -r requirements-dev.in
 typing-extensions==4.16.0
     # via pudb
@@ -92,7 +92,7 @@ urwid==5.4.0
     #   urwid-readline
 urwid-readline==0.17.0
     # via pudb
-wcwidth==0.9.6
+wcwidth==0.9.7
     # via
     #   mdformat-gfm
     #   urwid
