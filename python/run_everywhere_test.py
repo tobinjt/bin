@@ -161,6 +161,7 @@ class RunEverywhereTest(unittest.TestCase):
 
         expected_calls = [
             mock.call("laptop", ["johntobin", "root"], ["do-something", "arg"]),
+            mock.call("frankenimac", ["johntobin", "root"], ["do-something", "arg"]),
             mock.call(
                 "hosting",
                 ["johntobin", "root", "arianetobin"],
@@ -168,7 +169,7 @@ class RunEverywhereTest(unittest.TestCase):
             ),
             mock.call("truenas", ["truenas_admin"], ["do-something", "arg"]),
         ]
-        mock_update_single_host.assert_has_calls(expected_calls, any_order=True)
+        mock_update_single_host.assert_has_calls(expected_calls, any_order=False)
 
     @mock.patch.object(run_everywhere, "update_single_host")
     def test_main_minus_minus(self, mock_update_single_host: mock.Mock) -> None:
@@ -181,6 +182,7 @@ class RunEverywhereTest(unittest.TestCase):
 
         expected_calls = [
             mock.call("laptop", ["johntobin", "root"], ["do-something", "arg"]),
+            mock.call("frankenimac", ["johntobin", "root"], ["do-something", "arg"]),
             mock.call(
                 "hosting",
                 ["johntobin", "root", "arianetobin"],
@@ -188,7 +190,7 @@ class RunEverywhereTest(unittest.TestCase):
             ),
             mock.call("truenas", ["truenas_admin"], ["do-something", "arg"]),
         ]
-        mock_update_single_host.assert_has_calls(expected_calls, any_order=True)
+        mock_update_single_host.assert_has_calls(expected_calls, any_order=False)
 
     def test_main_no_args(self) -> None:
         return_code = run_everywhere.main([])

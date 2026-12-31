@@ -21,9 +21,10 @@ logger = logging.getLogger("run_everywhere")
 
 
 # Default mapping of hosts to users.
+# Hosts will be processed in the order they are listed here.
 HOST_USERS: dict[str, list[str]] = {
-    "frankenimac": ["johntobin", "root"],
     "laptop": ["johntobin", "root"],
+    "frankenimac": ["johntobin", "root"],
     "hosting": ["johntobin", "root", "arianetobin"],
     "truenas": ["truenas_admin"],
 }
